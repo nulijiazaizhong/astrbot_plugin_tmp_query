@@ -2,12 +2,12 @@
 
 import hashlib
 import re
-import secrets
 import unicodedata
 from typing import Optional, List, Dict, Tuple, Any
 
 from .astrbot_compat import logger
-from .shared import PLUGIN_ROOT, _cleanup_cn_location_text, read_json
+from ..core.exceptions import PluginError
+from .shared import PLUGIN_ROOT, _cleanup_cn_location_text
 
 
 _STATUS_SUFFIX = re.compile(r"\s*-\s*[A-Za-z]+(?: [A-Za-z]+)*\s*\(\d+\)\s*$")
@@ -318,42 +318,22 @@ class TranslationMixin:
         s = (content or "").strip()
         if not s:
             return content
-        if not self._cfg_bool('baidu_translate_enable', True):
+        if not self._cfg_bool("translation", "enable", True):
             return content
-        use_cache = self._cfg_bool('baidu_translate_cache_enable', False)
-        cache_key = hashlib.md5(s.encode('utf-8'), usedforsecurity=False).hexdigest()
+        use_cache = self._cfg_bool("translation", "cache_enable", False)
+        cache_key = hashlib.md5(s.encode("utf-8"), usedforsecurity=False).hexdigest()
         if cache and use_cache:
             cached = self._translate_cache.get(cache_key)
             if cached:
                 return cached
-        app_id = self._cfg_str('baidu_translate_app_id', '').strip()
-        app_key = self._cfg_str('baidu_translate_key', '').strip()
-        if not app_id or not app_key or not self.session:
-            return content
         try:
-            salt = str(secrets.randbelow(9000) + 1000)
-            sign = hashlib.md5((app_id + s + salt + app_key).encode('utf-8'), usedforsecurity=False).hexdigest()
-            url = "https://fanyi-api.baidu.com/api/trans/vip/translate"
-            params = {
-                'q': s,
-                'from': 'auto',
-                'to': 'zh',
-                'appid': app_id,
-                'salt': salt,
-                'sign': sign
-            }
-            async with self.session.get(url, params=params, timeout=self._cfg_int('api_timeout_seconds', 10)) as resp:
-                if resp.status == 200:
-                    data = await read_json(resp)
-                    if isinstance(data, dict) and data.get('trans_result'):
-                        dst = data['trans_result'][0].get('dst')
-                        if isinstance(dst, str) and dst.strip():
-                            translated = dst.strip()
-                            if cache and use_cache:
-                                self._translate_cache[cache_key] = translated
-                            return translated
-        except Exception:
-            return content
+            translated = (await self.tmp_api.translate(s)).strip()
+            if translated:
+                if cache and use_cache:
+                    self._translate_cache[cache_key] = translated
+                return translated
+        except PluginError as exc:
+            logger.warning(f"接口 翻译失败: {exc}")
         return content
 
     def _load_location_maps(self) -> None:
@@ -422,7 +402,7 @@ class TranslationMixin:
             elif country_name:
                 prefix = re.match(re.escape(country_name) + r"\s+", city_name, re.IGNORECASE)
                 if prefix:
-                    city_name = city_name[prefix.end():]
+                    city_name = city_name[prefix.end() :]
             city_key = _place_key(city_name)
             city_cn = self.CITY_MAP_EN_TO_CN.get(city_key) or self.LOCATION_FIX_MAP.get(city_key)
 
@@ -450,7 +430,17 @@ class TranslationMixin:
         if city_fix:
             return city_fix
 
-        suffixes = ("intersection", "quarry", "junction", "port", "ferry", "tunnel", "tunnels", "truck stop", "rest area")
+        suffixes = (
+            "intersection",
+            "quarry",
+            "junction",
+            "port",
+            "ferry",
+            "tunnel",
+            "tunnels",
+            "truck stop",
+            "rest area",
+        )
         m_suffix = re.fullmatch(r"(?P<base>.+?)\s+(?P<suffix>" + "|".join(suffixes) + ")", s, re.IGNORECASE)
         if m_suffix:
             base = (m_suffix.group("base") or "").strip()
@@ -467,16 +457,12 @@ class TranslationMixin:
                     translated_parts: List[str] = []
                     for p in parts:
                         pk = _place_key(p)
-                        translated_parts.append(
-                            self.LOCATION_FIX_MAP.get(pk)
-                            or self.CITY_MAP_EN_TO_CN.get(pk)
-                            or p
-                        )
+                        translated_parts.append(self.LOCATION_FIX_MAP.get(pk) or self.CITY_MAP_EN_TO_CN.get(pk) or p)
                     joiner = " - " if sep.strip() in ("-", "–") else sep
                     if translated_parts != parts:
                         return joiner.join(translated_parts)
 
-        # 3. 百度翻译
+        # 3. 接口翻译（Index-Translate 优先，百度降级）
         translated = await self._translate_text(s, cache=True)
         if translated:
             return translated
@@ -484,47 +470,47 @@ class TranslationMixin:
 
     @classmethod
     def _clean_tmp_text(cls, value: Any, limit: int = 1000) -> str:
-        text = str(value or '').strip()
+        text = str(value or "").strip()
         if not text:
-            return ''
-        text = re.sub(r'!\[[^\]]*\]\([^)]+\)', '', text)
-        text = re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', text)
-        text = re.sub(r'[#*_>`]+', ' ', text)
-        text = re.sub(r'\s+', ' ', text).strip()
+            return ""
+        text = re.sub(r"!\[[^\]]*\]\([^)]+\)", "", text)
+        text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+        text = re.sub(r"[#*_>`]+", " ", text)
+        text = re.sub(r"\s+", " ", text).strip()
         for source, target in cls.COMMON_TEXT_MAP_EN_TO_CN.items():
             text = re.sub(
-                r'(?<![A-Za-z])' + re.escape(source) + r'(?![A-Za-z])',
+                r"(?<![A-Za-z])" + re.escape(source) + r"(?![A-Za-z])",
                 target,
                 text,
                 flags=re.IGNORECASE,
             )
         if len(text) > limit:
-            return text[:limit].rstrip() + '…'
+            return text[:limit].rstrip() + "…"
         return text
 
     @classmethod
     def _translate_language(cls, value: Any) -> str:
-        raw = str(value or '').strip()
-        return cls.LANGUAGE_MAP_EN_TO_CN.get(raw.lower(), raw or '未知')
+        raw = str(value or "").strip()
+        return cls.LANGUAGE_MAP_EN_TO_CN.get(raw.lower(), raw or "未知")
 
     @classmethod
     def _translate_event_type(cls, event_type: Dict[str, Any]) -> str:
         if not isinstance(event_type, dict):
-            return '未知'
-        for key in (event_type.get('name'), event_type.get('key')):
-            raw = str(key or '').strip()
+            return "未知"
+        for key in (event_type.get("name"), event_type.get("key")):
+            raw = str(key or "").strip()
             if not raw:
                 continue
             translated = cls.EVENT_TYPE_MAP_EN_TO_CN.get(raw.lower())
             if translated:
                 return translated
-        return str(event_type.get('name') or event_type.get('key') or '未知')
+        return str(event_type.get("name") or event_type.get("key") or "未知")
 
     def _format_event_place(self, place: Any) -> str:
         if not isinstance(place, dict):
-            return ''
-        city = str(place.get('city') or '').strip()
-        location = str(place.get('location') or '').strip()
+            return ""
+        city = str(place.get("city") or "").strip()
+        location = str(place.get("location") or "").strip()
         if city:
             city_key = _place_key(city)
             city = (
@@ -546,8 +532,8 @@ class TranslationMixin:
         return city or location
 
     def _format_event_route(self, event_data: Dict[str, Any]) -> str:
-        departure = self._format_event_place(event_data.get('departure'))
-        arrival = self._format_event_place(event_data.get('arrive'))
+        departure = self._format_event_place(event_data.get("departure"))
+        arrival = self._format_event_place(event_data.get("arrive"))
         if departure and arrival:
             return f"{departure} → {arrival}"
-        return departure or arrival or '未提供'
+        return departure or arrival or "未提供"

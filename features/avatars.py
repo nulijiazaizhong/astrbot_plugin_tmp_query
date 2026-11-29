@@ -5,6 +5,7 @@ import re
 from urllib.parse import urlsplit
 from typing import List, Optional
 
+from ..config.constants import HTTP_TIMEOUT_SECONDS
 from .astrbot_compat import logger
 from .shared import read_response_bytes
 
@@ -16,13 +17,13 @@ class AvatarMixin:
         # 去除日志可能引入的反引号、括号、引号，以及误传入的 CQ 片段前缀
         u = str(url).strip()
         # 清理包装字符
-        for ch in ('`', '"', "'", '(', ')'):
+        for ch in ("`", '"', "'", "(", ")"):
             u = u.strip(ch)
         # 如果误传了完整片段，剥离前缀
-        if u.startswith('[CQ:image,file='):
-            u = u[len('[CQ:image,file='):]
+        if u.startswith("[CQ:image,file="):
+            u = u[len("[CQ:image,file=") :]
         # 去掉结尾的右括号
-        if u.endswith(']'):
+        if u.endswith("]"):
             u = u[:-1]
         u = u.strip()
         try:
@@ -44,12 +45,12 @@ class AvatarMixin:
         if not self.session:
             return None
         try:
-            timeout_sec = self._cfg_int('api_timeout_seconds', 10)
+            timeout_sec = HTTP_TIMEOUT_SECONDS
             async with self.session.get(url, timeout=timeout_sec) as resp:
                 if resp.status == 200:
                     content = await read_response_bytes(resp, 2 * 1024 * 1024)
                     if content:
-                        return base64.b64encode(content).decode('ascii')
+                        return base64.b64encode(content).decode("ascii")
                 return None
         except Exception:
             return None
@@ -58,7 +59,7 @@ class AvatarMixin:
         if not self.session:
             return None
         try:
-            timeout_sec = self._cfg_int('api_timeout_seconds', 10)
+            timeout_sec = HTTP_TIMEOUT_SECONDS
             safe_url = self._normalize_avatar_url(url)
             if not safe_url:
                 return None
@@ -84,29 +85,32 @@ class AvatarMixin:
         if base:
             candidates.append(base)
             # 切换 jpg/png
-            if base.lower().endswith('.jpg'):
-                candidates.append(base[:-4] + '.png')
-            elif base.lower().endswith('.png'):
-                candidates.append(base[:-4] + '.jpg')
+            if base.lower().endswith(".jpg"):
+                candidates.append(base[:-4] + ".png")
+            elif base.lower().endswith(".png"):
+                candidates.append(base[:-4] + ".jpg")
             # 解析 avatarsN/{id}.{stamp}.{ext} -> 生成多种组合
             import re as _re
-            m = _re.search(r"https?://static\.truckersmp\.com/(avatarsN|avatars)/(\d+)(?:\.\d+)?\.(jpg|png)", base, _re.IGNORECASE)
+
+            m = _re.search(
+                r"https?://static\.truckersmp\.com/(avatarsN|avatars)/(\d+)(?:\.\d+)?\.(jpg|png)", base, _re.IGNORECASE
+            )
             if m:
                 folder = m.group(1)
                 pid = m.group(2)
                 ext = m.group(3).lower()
-                alt_ext = 'png' if ext == 'jpg' else 'jpg'
+                alt_ext = "png" if ext == "jpg" else "jpg"
                 # 去掉时间戳
                 candidates.append(f"https://static.truckersmp.com/{folder}/{pid}.{ext}")
                 candidates.append(f"https://static.truckersmp.com/{folder}/{pid}.{alt_ext}")
                 # 切到另一个目录
-                other_folder = 'avatars' if folder.lower() == 'avatarsn' else 'avatarsN'
+                other_folder = "avatars" if folder.lower() == "avatarsn" else "avatarsN"
                 candidates.append(f"https://static.truckersmp.com/{other_folder}/{pid}.{ext}")
                 candidates.append(f"https://static.truckersmp.com/{other_folder}/{pid}.{alt_ext}")
 
         # 根据 tmp_id 追加常见直连地址
         if tmp_id:
-            for ext in ('jpg', 'png'):
+            for ext in ("jpg", "png"):
                 candidates.append(f"https://static.truckersmp.com/avatars/{tmp_id}.{ext}")
                 candidates.append(f"https://static.truckersmp.com/avatarsN/{tmp_id}.{ext}")
 

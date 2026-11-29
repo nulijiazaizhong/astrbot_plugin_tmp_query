@@ -1,131 +1,153 @@
 """TruckersMP server status for ETS2 and ATS."""
 
-from typing import Optional
+import re
 
-from .shared import read_json
-from .astrbot_compat import AstrMessageEvent
+from ..core.exceptions import PluginError
+from ..models.tmp import Server
+from .astrbot_compat import ActionRow, AstrMessageEvent, Button, Image, MessageEventResult, Plain
+from .shared import command_text, supports_button_callbacks
 
 
 class ServersMixin:
-    async def tmpserver(self, event: AstrMessageEvent, game_filter: Optional[str] = None):
-        """[命令: 服务器] 查询TruckersMP官方服务器的实时状态。"""
-        if not self.session:
-            yield event.plain_result("插件初始化中，请稍后重试")
-            return
+    _SERVER_GAME_ALIASES = {
+        "ets": "ETS2",
+        "ets2": "ETS2",
+        "e": "ETS2",
+        "欧卡": "ETS2",
+        "欧洲": "ETS2",
+        "ats": "ATS",
+        "a": "ATS",
+        "美卡": "ATS",
+        "美国": "ATS",
+    }
 
+    @staticmethod
+    def _markdown_cell(value: str) -> str:
+        return str(value).replace("|", "\\|").replace("\n", " ")
+
+    def _resolve_server_game(self, game_filter: str | None, event: AstrMessageEvent) -> str | None:
+        token = game_filter
+        if token is None:
+            match = re.search(r"服务器\s+(\S+)", command_text(event), flags=re.IGNORECASE)
+            token = match.group(1) if match else None
+        if token is None:
+            if not game_filter and command_text(event).strip().lower() == "服务器":
+                return None
+            return "ETS2"
+        return self._SERVER_GAME_ALIASES.get(str(token).strip().lower())
+
+    def _format_server_status(self, game: str, servers: list[Server]) -> str:
+        game_label = "美卡" if game == "ATS" else "欧卡"
+        heading = f"{game_label}服务器状态"
+        if not servers:
+            return f"{heading}\n\n暂无{game_label}服务器数据"
+        lines = [
+            heading,
+            "",
+            "| 服务器 | 状态 | 人数 | 队列 | 特性 |",
+            "| --- | --- | ---: | ---: | --- |",
+        ]
+        for server in servers:
+            name = self._markdown_cell(server.server_name or server.short_name or "未知服务器")
+            status = "🟢 在线" if server.is_online else "⚫ 离线"
+            characters = []
+            if not server.afk_enable:
+                characters.append("⏱挂机")
+            if server.collisions_enable:
+                characters.append("💥碰撞")
+            if getattr(server, "police_car_enable", False):
+                characters.append("👮警车")
+            if getattr(server, "speed_limiter_enable", False):
+                characters.append("🏁限速")
+            lines.append(
+                f"| {name} | {status} | {server.player_count or 0}/{server.max_player or 0} "
+                f"| {server.queue_count or 0} | {' '.join(characters) or '-'} |"
+            )
+        return "\n".join(lines)
+
+    async def _server_query(
+        self, event: AstrMessageEvent, game: str, force_text: bool = False, force_image: bool = False
+    ):
         try:
-            url = "https://api.truckersmp.com/v2/servers"
-            async with self.session.get(url, timeout=10) as response:
-                if response.status == 200:
-                    data = await read_json(response)
-                    code = data.get('code') if isinstance(data, dict) else None
-                    if code is not None and int(code) != 200:
-                        yield event.plain_result("查询服务器失败，请稍后重试")
-                        return
-                    servers = data.get('data') or data.get('response') or data.get('result') or []
-                    if not isinstance(servers, list):
-                        yield event.plain_result("查询服务器失败，请稍后重试")
-                        return
-                    game_filter = str(game_filter or '').strip().lower()
-                    heading = "美卡服务器状态" if game_filter == 'ats' else None
-                    # 先收集每个服务器的文本块，避免循环内以条件追加换行导致出现多余空行
-                    blocks = []
-                    for server in servers:
-                        game_name = str(
-                            server.get('game')
-                            or server.get('gameName')
-                            or server.get('game_name')
-                            or ''
-                        ).strip().upper()
-                        name_value = server.get('serverName') or server.get('name') or '未知服务器'
-                        try:
-                            name_trim = name_value.strip() if isinstance(name_value, str) else str(name_value)
-                        except Exception:
-                            name_trim = str(name_value)
-                        if game_filter == 'ats':
-                            if game_name:
-                                if game_name != 'ATS':
-                                    continue
-                            elif not name_trim.upper().startswith('[US]'):
-                                continue
-                        elif game_filter == 'ets':
-                            if game_name:
-                                if game_name != 'ETS2':
-                                    continue
-                            elif name_trim.upper().startswith('[US]'):
-                                continue
+            servers = await self.server_service.list_for_game(game)
+        except PluginError as exc:
+            yield event.plain_result(str(exc))
+            return
+        text = self._format_server_status(game, servers)
+        get_platform = getattr(event, "get_platform_name", None)
+        platform = get_platform() if callable(get_platform) else ""
+        is_onebot = platform == "aiocqhttp"
+        if is_onebot or (force_image and not force_text):
+            image = await self._render_text_to_image(text)
+            if isinstance(image, (bytes, bytearray)):
+                yield event.chain_result([Image.fromBytes(image)])
+                return
+            if isinstance(image, str) and image.startswith("http"):
+                yield event.chain_result([Image.fromURL(image)])
+                return
+        if force_text or is_onebot or platform in {"qq_official", "qq_official_webhook"}:
+            yield MessageEventResult().message(text).use_t2i(False)
+        else:
+            yield event.plain_result(text)
 
-                        is_online = server.get('isOnline')
-                        if is_online is None:
-                            is_online = server.get('online')
-                        online_flag = int(is_online) == 1 if isinstance(is_online, (int, float, str)) else bool(is_online)
-
-                        # 兼容性：优先使用 serverName，再 fallback 到 name
-                        name = name_value
-                        # 忽略特定服务器（保持服务器名称的精确匹配行为）
-                        ignore_servers = ['Simulation', '[US] Simulation', '[US] Arcade']
-                        if game_filter != 'ats' and name_trim in ignore_servers:
-                            continue
-
-                        status = "🟢" if online_flag else "⚫"
-                        block = f"服务器: {status}{name}"
-
-                        players = server.get('playerCount')
-                        if players is None:
-                            players = server.get('players', 0)
-                        max_players = server.get('maxPlayer')
-                        if max_players is None:
-                            max_players = server.get('maxplayers', 0)
-                        block += f"\n玩家人数: {players}/{max_players}"
-
-                        queue_flag = server.get('queue', 0)
-                        queue_count = server.get('queueCount', queue_flag)
-                        if queue_flag:
-                            block += f" (队列: {queue_count})"
-
-                        characteristic_list = []
-                        afk_enable = server.get('afkEnable')
-                        if afk_enable is None:
-                            afk_enable = server.get('afkEnabled')
-                        if afk_enable is None:
-                            afk_enable = server.get('afkenable')
-                        if afk_enable is None:
-                            afk_enable = server.get('afkenabled')
-                        can_afk = False
-                        if isinstance(afk_enable, bool):
-                            can_afk = afk_enable
-                        elif isinstance(afk_enable, (int, float)):
-                            can_afk = int(afk_enable) == 1
-                        elif isinstance(afk_enable, str):
-                            can_afk = afk_enable.strip().lower() in ("1", "true", "yes", "y")
-                        if not can_afk:
-                            characteristic_list.append("⏱挂机")
-
-                        collisions_enable = server.get('collisionsEnable')
-                        if collisions_enable is None:
-                            collisions_enable = server.get('collisions')
-                        if isinstance(collisions_enable, bool):
-                            if collisions_enable:
-                                characteristic_list.append("💥碰撞")
-                        elif isinstance(collisions_enable, (int, float)):
-                            if int(collisions_enable) == 1:
-                                characteristic_list.append("💥碰撞")
-
-                        if characteristic_list:
-                            block += "\n服务器特性: " + " ".join(characteristic_list)
-
-                        blocks.append(block)
-
-                    message = "\n\n".join(blocks)
-                    if heading:
-                        message = f"{heading}\n{'=' * 18}\n\n{message}" if message else "暂无美卡服务器数据"
-                    yield event.plain_result(message or "暂无在线服务器")
-                else:
-                    yield event.plain_result(f"查询服务器状态失败，API返回错误状态码: {response.status}")
-        except Exception:
-            yield event.plain_result("网络请求失败，请检查网络或稍后重试。")
-
-    async def tmpats_server(self, event: AstrMessageEvent):
-        """[命令: 美卡服务器] 查询 TruckersMP 美卡服务器状态。"""
-        async for result in self.tmpserver(event, game_filter='ats'):
+    async def tmpserver(self, event: AstrMessageEvent, game_filter: str | None = None, force_text: bool = False):
+        game = self._resolve_server_game(game_filter, event)
+        if game is None:
+            help_text = (
+                "服务器查询帮助\n"
+                "服务器 帮助：显示查询按钮\n"
+                "服务器 ETS2：查询欧卡服务器\n"
+                "服务器 ATS：查询美卡服务器\n"
+                "服务器 路况 [s1/s2/p/a]：查询热门地点路况\n"
+                "服务器 时间：查询游戏内时间"
+            )
+            if not supports_button_callbacks(event):
+                yield MessageEventResult().message(help_text).use_t2i(False)
+                return
+            buttons = [
+                ActionRow(
+                    buttons=[
+                        Button(
+                            id="tmp-bot:server_ets2",
+                            label="ETS2",
+                            action=Button.CallbackAction(data={}),
+                            style=Button.Style.PRIMARY,
+                        ),
+                        Button(
+                            id="tmp-bot:server_ats",
+                            label="ATS",
+                            action=Button.CallbackAction(data={}),
+                            style=Button.Style.PRIMARY,
+                        ),
+                    ],
+                    action_timeout=300,
+                    fallback_text="当前平台不支持按钮，请发送 服务器 ETS2 或 服务器 ATS。",
+                ),
+                ActionRow(
+                    buttons=[
+                        Button(
+                            id="tmp-bot:server_traffic",
+                            label="路况 s1",
+                            action=Button.CallbackAction(data={}),
+                            style=Button.Style.PRIMARY,
+                        ),
+                        Button(
+                            id="tmp-bot:server_time",
+                            label="游戏时间",
+                            action=Button.CallbackAction(data={}),
+                            style=Button.Style.PRIMARY,
+                        ),
+                    ],
+                    action_timeout=300,
+                    fallback_text="当前平台不支持按钮，请发送 服务器 路况 s1 或 服务器 时间。",
+                ),
+            ]
+            result = MessageEventResult()
+            result.chain = [Plain(help_text), *buttons]
+            yield result.use_t2i(False)
+            return
+        explicit_command = game_filter is not None or bool(
+            re.search(r"^服务器\s+\S+$", command_text(event), flags=re.IGNORECASE)
+        )
+        async for result in self._server_query(event, game, force_text=force_text, force_image=explicit_command):
             yield result

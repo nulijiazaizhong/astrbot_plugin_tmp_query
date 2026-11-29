@@ -14,6 +14,7 @@ from .features.player import PlayerMixin
 from .features.ranking import RankingMixin
 from .features.rendering import RenderingMixin
 from .features.servers import ServersMixin
+from .features.shared import command_text
 from .features.traffic import TrafficMixin
 from .features.translation import TranslationMixin
 from .features.updates import UpdateMixin
@@ -21,7 +22,7 @@ from .features.violations import ViolationsMixin
 from .features.vtc import VtcMixin
 
 
-@register("tmp-bot", "BGYdook", "欧卡2TMP查询插件", "2.0.0", "https://github.com/BGYdook/astrbot-plugin-tmp-bot")
+@register("tmp-bot", "BGYdook", "欧卡2TMP查询插件", "2.0.0", "https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query")
 class TmpBotPlugin(
     LifecycleMixin,
     AvatarMixin,
@@ -47,116 +48,297 @@ class TmpBotPlugin(
 
     @filter.event_message_type(filter.EventMessageType.ALL)
     async def _on_any_message_dispatch(self, event: AstrMessageEvent):
+        """接收全部消息，记录通知群会话并分发无前缀命令。"""
         self._remember_tmp_update_group(event)
         async for result in self._dispatch_message(event):
             yield result
 
     @filter.command("绑定")
     async def cmd_tmp_bind(self, event: AstrMessageEvent, tmp_id: str | None = None):
+        """绑定 TMP ID；留空时显示用法。"""
         async for result in self._run_command_once(event, self.tmpbind(event)):
             yield result
 
     @filter.command("解绑")
     async def cmd_tmp_unbind(self, event: AstrMessageEvent):
+        """解除当前平台账号与 TMP ID 的绑定。"""
         async for result in self._run_command_once(event, self.tmpunbind(event)):
             yield result
 
-    @filter.command("查询")
+    @filter.command("查询", alias={"查"})
     async def cmd_tmp_query(self, event: AstrMessageEvent, tmp_id: str | None = None):
-        async for result in self._run_command_once(event, self.tmpquery(event)):
-            yield result
-
-    @filter.command("查")
-    async def cmd_tmp_query_alias(self, event: AstrMessageEvent, tmp_id: str | None = None):
+        """查询玩家资料；可指定 TMP ID、@用户或使用绑定 ID。"""
         async for result in self._run_command_once(event, self.tmpquery(event)):
             yield result
 
     @filter.command("定位")
     async def cmd_tmp_locate(self, event: AstrMessageEvent, tmp_id: str | None = None):
+        """查询玩家实时位置并绘制地图；可指定 TMP ID、@用户或使用绑定 ID。"""
         async for result in self._run_command_once(event, self.tmplocate(event)):
-            yield result
-
-    @filter.command("路况")
-    async def cmd_tmp_traffic(self, event: AstrMessageEvent, server: str | None = None):
-        async for result in self._run_command_once(event, self.tmptraffic(event)):
             yield result
 
     @filter.command("总里程排行")
     async def cmd_tmp_rank_total(self, event: AstrMessageEvent):
+        """查看玩家总里程排行榜及绑定用户的个人名次。"""
         async for result in self._run_command_once(event, self.tmprank_total(event)):
             yield result
 
     @filter.command("今日里程排行")
     async def cmd_tmp_rank_today(self, event: AstrMessageEvent):
+        """查看玩家今日里程排行榜及绑定用户的个人名次。"""
         async for result in self._run_command_once(event, self.tmprank_today(event)):
             yield result
 
     @filter.command("足迹")
-    async def cmd_tmp_today_footprint(self, event: AstrMessageEvent, server: str | None = None, tmp_id: str | None = None):
+    async def cmd_tmp_today_footprint(
+        self, event: AstrMessageEvent, server: str | None = None, tmp_id: str | None = None
+    ):
+        """查询北京时间当天足迹；支持服务器简称、多服务器合并和绑定 ID。"""
         async for result in self._run_command_once(event, self.tmptoday_footprint(event)):
-            yield result
-
-    @filter.command("服务器")
-    async def cmd_tmp_server(self, event: AstrMessageEvent):
-        async for result in self._run_command_once(event, self.tmpserver(event, game_filter="ets")):
-            yield result
-
-    @filter.command("美卡服务器")
-    async def cmd_tmp_ats_server(self, event: AstrMessageEvent):
-        async for result in self._run_command_once(event, self.tmpats_server(event)):
             yield result
 
     @filter.command("查违规")
     async def cmd_tmp_violations(self, event: AstrMessageEvent, tmp_id: str | None = None):
+        """查询玩家违规记录；当前接口缺少完整列表时会明确提示。"""
         async for result in self._run_command_once(event, self.tmpviolations(event)):
             yield result
 
-    @filter.command("时间")
-    async def cmd_tmp_game_time(self, event: AstrMessageEvent):
-        async for result in self._run_command_once(event, self.tmpgametime(event)):
+    @filter.button_action("tmp-bot:rank_total")
+    async def cb_tmp_rank_total(self, event: AstrMessageEvent):
+        """处理总里程排行按钮点击，以文本返回排行榜。"""
+        if event.get_button_interaction() is None:
+            return
+        async for result in self.tmprank_total(event):
             yield result
 
-    @filter.command("今日活动")
-    async def cmd_tmp_today_events(self, event: AstrMessageEvent):
-        async for result in self._run_command_once(event, self.tmptoday_events(event)):
+    @filter.button_action("tmp-bot:rank_today")
+    async def cb_tmp_rank_today(self, event: AstrMessageEvent):
+        """处理今日里程排行按钮点击，以文本返回排行榜。"""
+        if event.get_button_interaction() is None:
+            return
+        async for result in self.tmprank_today(event):
+            yield result
+
+    @filter.button_action("tmp-bot:version")
+    async def cb_tmp_version(self, event: AstrMessageEvent):
+        """处理插件版本按钮点击并返回版本信息。"""
+        if event.get_button_interaction() is None:
+            return
+        async for result in self.tmpversion(event):
             yield result
 
     @filter.command("活动")
     async def cmd_tmp_event_detail(self, event: AstrMessageEvent, event_id: str | None = None):
+        """按活动 ID 查询 TruckersMP 活动详情。"""
         async for result in self._run_command_once(event, self.tmpevent_detail(event)):
             yield result
 
     @filter.command("VTC")
     async def cmd_tmp_vtc_info(self, event: AstrMessageEvent, vtc_id: str | None = None):
+        """按 VTC ID 查询车队资料。"""
         async for result in self._run_command_once(event, self.tmpvtc_info(event)):
             yield result
 
     @filter.command("插件版本")
     async def cmd_tmp_plugin_version(self, event: AstrMessageEvent):
+        """查询 TMP 联机插件版本及其支持的游戏版本。"""
         async for result in self._run_command_once(event, self.tmpversion(event)):
             yield result
 
-    @filter.command("DLC")
-    async def cmd_tmp_dlc(self, event: AstrMessageEvent):
-        async for result in self._run_command_once(event, self.tmpdlc_list(event)):
-            yield result
-
-    @filter.command("DLC列表")
-    async def cmd_tmp_dlc_list(self, event: AstrMessageEvent):
-        async for result in self._run_command_once(event, self.tmpdlc_list(event)):
-            yield result
-
-    @filter.command("地图DLC")
-    async def cmd_tmp_dlc_alias(self, event: AstrMessageEvent):
-        async for result in self._run_command_once(event, self.tmpdlc_list(event)):
-            yield result
-
-    @filter.command("菜单")
+    @filter.command("TMP菜单")
     async def cmd_tmp_help(self, event: AstrMessageEvent):
+        """显示本插件的命令使用说明。"""
         async for result in self._run_command_once(event, self.tmphelp(event)):
             yield result
 
-    @filter.command("历史车队")
-    async def cmd_tmp_vtc_history(self, event: AstrMessageEvent):
-        async for result in self._run_command_once(event, self.tmpvtc_history(event)):
+    @filter.command("服务器")
+    async def cmd_server_root(self, event: AstrMessageEvent):
+        """显示服务器指令组帮助及查询按钮。"""
+        if command_text(event).lower() != "服务器":
+            return
+        async for result in self._run_command_once(event, self.tmpserver(event)):
+            yield result
+        event.stop_event()
+
+    @filter.command("服务器 帮助")
+    async def cmd_server_help(self, event: AstrMessageEvent):
+        """显示服务器查询帮助及状态、路况和时间快捷按钮。"""
+        async for result in self._run_command_once(event, self.tmpserver(event)):
+            yield result
+
+    @filter.command("服务器 ETS2", alias={"服务器 欧卡"})
+    async def cmd_server_ets2(self, event: AstrMessageEvent):
+        """查询 ETS2 服务器状态、人数、队列和服务器特性。"""
+        async for result in self._run_command_once(event, self.tmpserver(event, game_filter="ets2")):
+            yield result
+
+    @filter.command("服务器 ATS", alias={"服务器 美卡"})
+    async def cmd_server_ats(self, event: AstrMessageEvent):
+        """查询 ATS 服务器状态、人数、队列和服务器特性。"""
+        async for result in self._run_command_once(event, self.tmpserver(event, game_filter="ats")):
+            yield result
+
+    @filter.command("服务器 路况")
+    async def cmd_server_traffic(self, event: AstrMessageEvent, server: str | None = None):
+        """查询服务器热门地点路况；当前接口尚未提供该数据。"""
+        async for result in self._run_command_once(event, self.tmptraffic(event)):
+            yield result
+
+    @filter.command("服务器 时间")
+    async def cmd_server_time(self, event: AstrMessageEvent):
+        """查询 TruckersMP 当前游戏内时间。"""
+        async for result in self._run_command_once(event, self.tmpserver_time(event)):
+            yield result
+
+    @filter.button_action("tmp-bot:server_ets2")
+    async def cb_tmp_server_ets2(self, event: AstrMessageEvent):
+        """处理 ETS2 按钮点击，以文本返回欧卡服务器状态。"""
+        if event.get_button_interaction() is None:
+            return
+        async for result in self._server_query(event, "ETS2", force_text=True):
+            yield result
+
+    @filter.button_action("tmp-bot:server_ats")
+    async def cb_tmp_server_ats(self, event: AstrMessageEvent):
+        """处理 ATS 按钮点击，以文本返回美卡服务器状态。"""
+        if event.get_button_interaction() is None:
+            return
+        async for result in self._server_query(event, "ATS", force_text=True):
+            yield result
+
+    @filter.button_action("tmp-bot:server_traffic")
+    async def cb_tmp_server_traffic(self, event: AstrMessageEvent):
+        """处理路况 s1 按钮点击并返回路况查询结果。"""
+        if event.get_button_interaction() is None:
+            return
+        async for result in self._traffic_query(event, "s1"):
+            yield result
+
+    @filter.button_action("tmp-bot:server_time")
+    async def cb_tmp_server_time(self, event: AstrMessageEvent):
+        """处理游戏时间按钮点击并返回当前服务器时间。"""
+        if event.get_button_interaction() is None:
+            return
+        async for result in self.tmpserver_time(event):
+            yield result
+
+    @filter.command("DLC")
+    async def cmd_dlc_root(self, event: AstrMessageEvent):
+        """显示 DLC 指令组帮助及分类查询按钮。"""
+        if command_text(event).lower() != "dlc":
+            return
+        async for result in self._run_command_once(event, self.tmpdlc_help(event)):
+            yield result
+        event.stop_event()
+
+    @filter.command("DLC 帮助")
+    async def cmd_dlc_help(self, event: AstrMessageEvent):
+        """显示 DLC 查询帮助及分类快捷按钮。"""
+        async for result in self._run_command_once(event, self.tmpdlc_help(event)):
+            yield result
+
+    @filter.command("DLC 全部", alias={"DLC 列表"})
+    async def cmd_dlc_all(self, event: AstrMessageEvent):
+        """查询全部 DLC；列表为等价别名。"""
+        async for result in self._run_command_once(event, self.tmpdlc_list(event)):
+            yield result
+
+    @filter.command("DLC 地图")
+    async def cmd_dlc_map(self, event: AstrMessageEvent):
+        """查询地图 DLC（type=1）。"""
+        async for result in self._run_command_once(event, self.tmpdlc_category(event)):
+            yield result
+
+    @filter.command("DLC 玩法")
+    async def cmd_dlc_gameplay(self, event: AstrMessageEvent):
+        """查询玩法 DLC（type=0）。"""
+        async for result in self._run_command_once(event, self.tmpdlc_category(event)):
+            yield result
+
+    @filter.command("DLC 货物")
+    async def cmd_dlc_cargo(self, event: AstrMessageEvent):
+        """查询货物 DLC（type=2）。"""
+        async for result in self._run_command_once(event, self.tmpdlc_category(event)):
+            yield result
+
+    @filter.command("DLC 挂车")
+    async def cmd_dlc_trailer(self, event: AstrMessageEvent):
+        """查询挂车 DLC（type=3）。"""
+        async for result in self._run_command_once(event, self.tmpdlc_category(event)):
+            yield result
+
+    @filter.command("DLC 改装/内饰")
+    async def cmd_dlc_tuning(self, event: AstrMessageEvent):
+        """查询改装和内饰 DLC（type=4）。"""
+        async for result in self._run_command_once(event, self.tmpdlc_category(event)):
+            yield result
+
+    @filter.command("DLC 涂装")
+    async def cmd_dlc_paint(self, event: AstrMessageEvent):
+        """查询涂装 DLC（type=5）。"""
+        async for result in self._run_command_once(event, self.tmpdlc_category(event)):
+            yield result
+
+    @filter.command("DLC 免费")
+    async def cmd_dlc_free(self, event: AstrMessageEvent):
+        """查询免费 DLC（type=6）。"""
+        async for result in self._run_command_once(event, self.tmpdlc_category(event)):
+            yield result
+
+    @filter.button_action("tmp-bot:dlc_all")
+    async def cb_tmp_dlc_all(self, event: AstrMessageEvent):
+        """处理全部 DLC 按钮点击，以文本返回 DLC 列表。"""
+        if event.get_button_interaction() is None:
+            return
+        async for result in self._show_dlc(event, None, force_text=True):
+            yield result
+
+    @filter.button_action("tmp-bot:dlc_map")
+    async def cb_tmp_dlc_map(self, event: AstrMessageEvent):
+        """处理地图 DLC 按钮点击，以文本返回地图 DLC 列表。"""
+        if event.get_button_interaction() is None:
+            return
+        async for result in self._show_dlc(event, 1, force_text=True):
+            yield result
+
+    @filter.button_action("tmp-bot:dlc_type_0")
+    async def cb_tmp_dlc_gameplay(self, event: AstrMessageEvent):
+        """处理玩法 DLC 按钮点击，以文本返回玩法 DLC 列表。"""
+        async for result in self._dlc_button_query(event, 0):
+            yield result
+
+    @filter.button_action("tmp-bot:dlc_type_2")
+    async def cb_tmp_dlc_cargo(self, event: AstrMessageEvent):
+        """处理货物 DLC 按钮点击，以文本返回货物 DLC 列表。"""
+        async for result in self._dlc_button_query(event, 2):
+            yield result
+
+    @filter.button_action("tmp-bot:dlc_type_3")
+    async def cb_tmp_dlc_trailer(self, event: AstrMessageEvent):
+        """处理挂车 DLC 按钮点击，以文本返回挂车 DLC 列表。"""
+        async for result in self._dlc_button_query(event, 3):
+            yield result
+
+    @filter.button_action("tmp-bot:dlc_type_4")
+    async def cb_tmp_dlc_tuning(self, event: AstrMessageEvent):
+        """处理改装和内饰 DLC 按钮点击，以文本返回对应列表。"""
+        async for result in self._dlc_button_query(event, 4):
+            yield result
+
+    @filter.button_action("tmp-bot:dlc_type_5")
+    async def cb_tmp_dlc_paint(self, event: AstrMessageEvent):
+        """处理涂装 DLC 按钮点击，以文本返回涂装 DLC 列表。"""
+        async for result in self._dlc_button_query(event, 5):
+            yield result
+
+    @filter.button_action("tmp-bot:dlc_type_6")
+    async def cb_tmp_dlc_free(self, event: AstrMessageEvent):
+        """处理免费 DLC 按钮点击，以文本返回免费 DLC 列表。"""
+        async for result in self._dlc_button_query(event, 6):
+            yield result
+
+    async def _dlc_button_query(self, event: AstrMessageEvent, dlc_type: int):
+        if event.get_button_interaction() is None:
+            return
+        async for result in self._show_dlc(event, dlc_type, force_text=True):
             yield result

@@ -551,19 +551,12 @@ LOCATION_TEMPLATE = """
   var mapType = promodsIds.indexOf(serverId) !== -1 ? 'promods' : 'ets';
   var cfg = {{ map_profiles|tojson }};
   function project(xx, yy, profile) {
-    if (profile.trackerTiles) {
-      if (profile.ukCorrection && xx < -30100 && yy < -0.14*xx-10040 && yy > -86000) {
-        xx = 0.75*xx-8337;
-        yy = 0.75*yy-1000;
-      }
-      return [xx*profile.pixelScale, yy*profile.pixelScale];
-    }
     if (profile.extent) {
       var e = profile.extent;
       return [(xx-e[0])/(e[1]-e[0])*profile.bounds.x,
               (yy-e[2])/(e[3]-e[2])*profile.bounds.y];
     }
-    return [xx/profile.scale+profile.origin[0], yy/profile.scale+profile.origin[1]];
+    throw new Error('地图元数据缺少 extent');
   }
 
   var map = L.map('map', { attributionControl: false, crs: L.CRS.Simple, zoomControl: false, zoomSnap: 0.2, zoomDelta: 0.2 });
@@ -575,32 +568,12 @@ LOCATION_TEMPLATE = """
   function applyProfile(c) {
     if (tileLayer) map.removeLayer(tileLayer);
     markers.clearLayers();
-    var b = c.trackerTiles ? L.latLngBounds(
-      map.unproject([c.world[0]*c.pixelScale, c.world[3]*c.pixelScale], c.maxZoom),
-      map.unproject([c.world[2]*c.pixelScale, c.world[1]*c.pixelScale], c.maxZoom)
-    ) : L.latLngBounds(
+    var b = L.latLngBounds(
       map.unproject([0, c.bounds.y], c.maxZoom),
       map.unproject([c.bounds.x, 0], c.maxZoom)
     );
     map.setMaxBounds(b);
-    var switched = false;
-    function useFallback() {
-      if (switched || !c.fallback) return;
-      switched = true;
-      applyProfile(c.fallback);
-    }
-    if (c.trackerTiles) {
-      tileLayer = L.layerGroup().addTo(map);
-      c.images.forEach(function(tile) {
-        var bounds = L.latLngBounds(
-          map.unproject([tile.left*c.pixelScale, (tile.top+1000)*c.pixelScale], c.maxZoom),
-          map.unproject([(tile.left+1000)*c.pixelScale, tile.top*c.pixelScale], c.maxZoom)
-        );
-        L.imageOverlay(tile.url, bounds, {interactive:false}).on('error', useFallback).addTo(tileLayer);
-      });
-    } else {
-      tileLayer = L.tileLayer(c.tileUrl, { minZoom:c.minZoom, maxZoom:10, maxNativeZoom:c.maxZoom, tileSize:c.tileSize, bounds:b, reuseTiles:true }).on('tileerror', useFallback).addTo(map);
-    }
+    tileLayer = L.tileLayer(c.tileUrl, { minZoom:c.minZoom, maxZoom:10, maxNativeZoom:c.maxZoom, tileSize:c.tileSize, bounds:b, reuseTiles:true }).addTo(map);
     players.forEach(function(p) {
       if (p.tmpId === {{ me_id|tojson }}) return;
       var latlng = map.unproject(project(p.axisX, p.axisY, c), c.maxZoom);
@@ -726,29 +699,10 @@ FOOTPRINT_TEMPLATE = """
 </div>
 <script>
   var mapType = {{ map_type|tojson }};
-  var cfg = {
-    ets: {
-      tileUrl: {{ tile_url_ets|tojson }},
-      fallbackUrl: 'https://ets_tiles.cnly.top/20260903/tmp-ets-yellow/Tiles/{z}/{x}/{y}.png',
-      breakpoints: { uk: { x: -31056.8, y: -5832.867 } },
-      bounds: { x:131072, y:131072 },
-      maxZoom: 8, minZoom: 2,
-      calc: function(xx, yy) {
-        var x1 = -113177.305, x2 = 97925.63, y1 = -122648.086, y2 = 88454.85;
-        return [ (xx - x1) / (x2 - x1) * 131072, (yy - y1) / (y2 - y1) * 131072 ];
-      }
-    },
-    promods: {
-      tileUrl: {{ tile_url_promods|tojson }},
-      fallbackUrl: 'https://ets2.online/map/ets2mappromods_156/{z}/{x}/{y}.png',
-      multipliers: { x: 51953, y: 76024 },
-      breakpoints: { uk: { x: -31056.8, y: -5832.867 } },
-      bounds: { x:131072, y:131072 },
-      maxZoom: 8, minZoom: 2,
-      calc: function(xx, yy) {
-        return [ xx / 2.598541 + cfg.promods.multipliers.x, yy / 2.598541 + cfg.promods.multipliers.y ];
-      }
-    }
+  var c = {{ map_profile|tojson }};
+  c.calc = function(xx, yy) {
+    var e = c.extent;
+    return [(xx-e[0])/(e[1]-e[0])*c.bounds.x, (yy-e[2])/(e[3]-e[2])*c.bounds.y];
   };
 
   var map = L.map('map', { attributionControl: false, crs: L.CRS.Simple, zoomControl: false, zoomSnap: 0.2, zoomDelta: 0.2 });
@@ -758,13 +712,6 @@ FOOTPRINT_TEMPLATE = """
     map.unproject([c.bounds.x, 0], c.maxZoom)
   );
   var tileLayer = L.tileLayer(c.tileUrl, { minZoom: 0, minNativeZoom: c.minZoom, maxZoom: 10, maxNativeZoom: c.maxZoom, tileSize: 512, bounds: b, reuseTiles: true }).addTo(map);
-  var switched = false;
-  tileLayer.on('tileerror', function(){
-    if (switched || !c.fallbackUrl) return;
-    switched = true;
-    map.removeLayer(tileLayer);
-    tileLayer = L.tileLayer(c.fallbackUrl, { minZoom: 0, minNativeZoom: c.minZoom, maxZoom: 10, maxNativeZoom: c.maxZoom, tileSize: 512, bounds: b, reuseTiles: true }).addTo(map);
-  });
   map.setMaxBounds(b);
   var points = {{ points|tojson }};
   points = points.filter(function(p){ return !(p.axisX === 0 && p.axisY === 0 && p.heading === 0); });
@@ -827,10 +774,15 @@ FOOTPRINT_TEMPLATE = """
     addEndpoint(allLatlngs[allLatlngs.length - 1], 'end');
   }
 
-  if (allLatlngs.length === 1) {
-    map.setView(allLatlngs[0], 7);
-  } else if (allLatlngs.length > 1) {
-    map.fitBounds(L.latLngBounds(allLatlngs), {
+  var focusPoints = {{ focus_points|tojson }};
+  var panelFocus = focusPoints.map(function(point) {
+    var xy = c.calc(point.axisX, point.axisY);
+    return map.unproject(xy, c.maxZoom);
+  });
+  if (panelFocus.length === 1) {
+    map.setView(panelFocus[0], 7);
+  } else if (panelFocus.length > 1) {
+    map.fitBounds(L.latLngBounds(panelFocus), {
       paddingTopLeft: [48, 55],
       paddingBottomRight: [48, 165],
       maxZoom: 8
@@ -947,28 +899,17 @@ COMBINED_FOOTPRINT_TEMPLATE = """
   </div>
 </div>
 <script>
-  var cfg = {
-    ets: {
-      fallbackUrl:'https://ets_tiles.cnly.top/20260903/tmp-ets-yellow/Tiles/{z}/{x}/{y}.png',
-      bounds:{x:131072,y:131072}, maxZoom:8, minZoom:2,
-      calc:function(xx,yy){var x1=-113177.305,x2=97925.63,y1=-122648.086,y2=88454.85;return [(xx-x1)/(x2-x1)*131072,(yy-y1)/(y2-y1)*131072];}
-    },
-    promods: {
-      fallbackUrl:'https://ets2.online/map/ets2mappromods_156/{z}/{x}/{y}.png',
-      multipliers:{x:51953,y:76024}, bounds:{x:131072,y:131072}, maxZoom:8, minZoom:2,
-      calc:function(xx,yy){return [xx/2.598541+cfg.promods.multipliers.x,yy/2.598541+cfg.promods.multipliers.y];}
-    }
-  };
   var groups = {{ map_groups|tojson }};
   groups.forEach(function(group, index) {
     var map = L.map('map-' + (index + 1), {attributionControl:false,crs:L.CRS.Simple,zoomControl:false,zoomSnap:0.2,zoomDelta:0.2});
-    var c = cfg[group.map_type];
+    var c = group.profile;
+    c.calc = function(xx, yy) {
+      var e = c.extent;
+      return [(xx-e[0])/(e[1]-e[0])*c.bounds.x, (yy-e[2])/(e[3]-e[2])*c.bounds.y];
+    };
     var world = L.latLngBounds(map.unproject([0,c.bounds.y],c.maxZoom),map.unproject([c.bounds.x,0],c.maxZoom));
-    var tile = L.tileLayer(group.tile_url || c.fallbackUrl,{minZoom:0,minNativeZoom:c.minZoom,maxZoom:10,maxNativeZoom:c.maxZoom,tileSize:512,bounds:world,reuseTiles:true}).addTo(map);
-    var switched = false;
-    tile.on('tileerror',function(){if(switched||!c.fallbackUrl)return;switched=true;map.removeLayer(tile);tile=L.tileLayer(c.fallbackUrl,{minZoom:0,minNativeZoom:c.minZoom,maxZoom:10,maxNativeZoom:c.maxZoom,tileSize:512,bounds:world,reuseTiles:true}).addTo(map);});
+    var tile = L.tileLayer(c.tileUrl,{minZoom:0,minNativeZoom:c.minZoom,maxZoom:10,maxNativeZoom:c.maxZoom,tileSize:512,bounds:world,reuseTiles:true}).addTo(map);
     map.setMaxBounds(world);
-    var panelFocus = [];
     group.routes.forEach(function(route){
       var points = route.points.filter(function(p){return !(p.axisX===0&&p.axisY===0&&p.heading===0);});
       var lines=[], current=[];
@@ -980,8 +921,9 @@ COMBINED_FOOTPRINT_TEMPLATE = """
         L.polyline(latlngs,{color:'#0a2638',weight:10,opacity:.72,lineCap:'round',lineJoin:'round'}).addTo(map);
         L.polyline(latlngs,{color:route.color,weight:5,opacity:1,lineCap:'round',lineJoin:'round'}).addTo(map);
       });
-      if(routeLatlngs.length){L.circleMarker(routeLatlngs[0],{radius:6,color:'#fff',weight:2,fillColor:'#59c98d',fillOpacity:1}).addTo(map);L.circleMarker(routeLatlngs[routeLatlngs.length-1],{radius:6,color:'#fff',weight:2,fillColor:'#ef655e',fillOpacity:1}).addTo(map);panelFocus=panelFocus.concat(routeLatlngs);}
+      if(routeLatlngs.length){L.circleMarker(routeLatlngs[0],{radius:6,color:'#fff',weight:2,fillColor:'#59c98d',fillOpacity:1}).addTo(map);L.circleMarker(routeLatlngs[routeLatlngs.length-1],{radius:6,color:'#fff',weight:2,fillColor:'#ef655e',fillOpacity:1}).addTo(map);}
     });
+    var panelFocus = group.focus_points.map(function(point){var xy=c.calc(point.axisX,point.axisY);return map.unproject(xy,c.maxZoom);});
     if(panelFocus.length===1){map.setView(panelFocus[0],7);}else if(panelFocus.length>1){map.fitBounds(L.latLngBounds(panelFocus),{paddingTopLeft:[45,60],paddingBottomRight:[45,145],maxZoom:8});}
     setTimeout(function(){map.invalidateSize();},80);
   });

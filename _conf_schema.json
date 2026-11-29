@@ -1,92 +1,190 @@
 {
-  "query_show_avatar_enable": {
-    "type": "bool",
-    "default": false,
-    "title": "查询结果显示头像",
-    "description": "在文本回复中附带玩家头像图片。"
+  "tmp_api": {
+    "type": "object",
+    "description": "接口服务",
+    "hint": "Go 版接口的连接、认证和并发设置。",
+    "items": {
+      "base_url": {
+        "type": "string",
+        "default": "http://127.0.0.1:9100",
+        "description": "接口基础地址",
+        "hint": "填写 Go 版接口服务地址。客户端自动使用 /api/v1 业务前缀，也允许地址已包含该前缀。"
+      },
+      "auth_header": {
+        "type": "string",
+        "default": "",
+        "description": "认证请求头（可选）",
+        "hint": "部署方启用认证时填写请求头名称，例如 Authorization 或 X-API-Key。必须与认证值同时配置。"
+      },
+      "auth_value": {
+        "type": "string",
+        "default": "",
+        "description": "认证值（可选）",
+        "hint": "认证请求头的完整值，与认证请求头同时配置。此处仅遮罩 WebUI 显示，不会加密配置文件。",
+        "secret": true
+      },
+      "concurrency": {
+        "type": "int",
+        "default": 6,
+        "description": "接口并发限制",
+        "hint": "插件同时访问接口的最大请求数，建议 4～10。",
+        "slider": {"min": 1, "max": 20, "step": 1}
+      }
+    }
   },
-  "baidu_translate_enable": {
-    "type": "bool",
-    "default": true,
-    "title": "启用百度翻译进行文本翻译",
-    "description": "开启后，将自动调用百度翻译对国家、城市、道路等位置信息进行中文翻译。"
+  "map": {
+    "type": "object",
+    "description": "地图资源",
+    "hint": "配置 ETS2-map-toolkit 提供的地图瓦片和元数据。",
+    "items": {
+      "base_url": {
+        "type": "string",
+        "default": "http://127.0.0.1:8080",
+        "description": "地图资源基础地址",
+        "hint": "ETS2-map-toolkit 服务根地址，不包含版本、游戏或 source 路径。插件不会使用其他地图数据源。"
+      },
+      "default_version": {
+        "type": "string",
+        "default": "1.62",
+        "description": "默认地图版本",
+        "hint": "使用 major.minor 格式，例如 1.62。必须与地图服务 manifest 中的 gameVersion 一致。"
+      },
+      "games": {
+        "type": "list",
+        "default": [],
+        "description": "可用游戏列表",
+        "hint": "可多选，默认不选择任何游戏，留空时使用全部可用游戏。默认游戏为 ETS2；未选择 ETS2 时使用列表第一个游戏。",
+        "options": ["ETS2", "ATS"],
+        "labels": ["欧洲卡车模拟 2（ETS2）", "美国卡车模拟（ATS）"]
+      },
+      "sources": {
+        "type": "list",
+        "default": [],
+        "description": "地图 source 列表",
+        "hint": "可多选，默认不选择任何 source，留空时使用默认游戏的全部 source。按已启用的全部游戏校验，可分别选择 ETS2 和 ATS source。默认 source 为 TMP，未包含 TMP 时使用默认游戏可用的第一个 source。",
+        "options": ["Europe", "TMP", "Europe_Promods", "TMP_Promods", "American", "American_Promods"],
+        "labels": [
+          "欧卡2（ETS2）",
+          "TruckersMP（ETS2 / ATS）",
+          "欧卡2 ProMods（ETS2）",
+          "TruckersMP ProMods（ETS2 / ATS）",
+          "美卡（ATS）",
+          "美卡 ProMods（ATS）"
+        ]
+      }
+    }
   },
-  "baidu_translate_app_id": {
-    "type": "string",
-    "default": "",
-    "title": "百度翻译AppID",
-    "description": "用于百度翻译的应用ID。"
+  "http": {
+    "type": "object",
+    "description": "网络请求",
+    "hint": "共享 HTTP 客户端的重试和响应限制。",
+    "items": {
+      "max_retries": {
+        "type": "int",
+        "default": 2,
+        "description": "最大重试次数",
+        "hint": "仅对网络错误、超时、HTTP 429 和 5xx 重试，不包含首次请求。",
+        "slider": {"min": 0, "max": 5, "step": 1}
+      },
+      "retry_backoff_seconds": {
+        "type": "float",
+        "default": 0.25,
+        "description": "重试退避秒数",
+        "hint": "指数退避的初始秒数。HTTP 429 优先使用数字形式的 Retry-After。",
+        "slider": {"min": 0.05, "max": 5, "step": 0.05}
+      },
+      "max_response_mb": {
+        "type": "int",
+        "default": 8,
+        "description": "响应大小上限（MB）",
+        "hint": "单次响应允许读取的最大大小，1 MB = 1024 × 1024 字节。地图瓦片固定为 2 MB。",
+        "slider": {"min": 1, "max": 64, "step": 1}
+      }
+    }
   },
-  "baidu_translate_key": {
-    "type": "string",
-    "default": "",
-    "title": "百度翻译密钥",
-    "description": "用于百度翻译的密钥。"
+  "display": {
+    "type": "object",
+    "description": "显示与日志",
+    "hint": "控制玩家头像、第三方平台 DLC 图片和插件日志。",
+    "items": {
+      "query_show_avatar_enable": {
+        "type": "bool",
+        "default": true,
+        "description": "查询结果显示玩家头像",
+        "hint": "开启后，玩家信息回复会尝试附带 TruckersMP 头像；头像获取失败不影响文字查询。玩家查询始终禁用全局文转图，无头像时为纯文本。"
+      },
+      "dlc_list_image": {
+        "type": "bool",
+        "default": false,
+        "description": "其他第三方平台使用 DLC 卡片图片",
+        "hint": "OneBot 和 QQ 官方普通 DLC 命令默认使用深色卡片图片，QQ 官方按钮回调固定为文本。此开关用于其他第三方平台。"
+      },
+      "log_level": {
+        "type": "string",
+        "default": "INFO",
+        "description": "插件日志级别",
+        "hint": "DEBUG 可查看请求地址和输出决策；认证信息会脱敏。",
+        "options": ["DEBUG", "INFO", "WARNING", "ERROR"]
+      }
+    }
   },
-  "baidu_translate_cache_enable": {
-    "type": "bool",
-    "default": false,
-    "title": "是否启用百度翻译缓存",
-    "description": "启用后，翻译结果将进行缓存以提高性能。"
+  "translation": {
+    "type": "object",
+    "description": "位置文本翻译",
+    "hint": "本地词典未命中时，通过接口翻译国家和城市名称；上游使用 Index-Translate，失败时可由百度翻译降级。",
+    "items": {
+      "enable": {
+        "type": "bool",
+        "default": true,
+        "description": "启用接口翻译",
+        "hint": "开启后，本地词典未命中的位置文本通过接口 /other/translation 翻译，由 Index-Translate 优先处理、百度翻译降级；关闭后仅使用本地词典。"
+      },
+      "cache_enable": {
+        "type": "bool",
+        "default": false,
+        "description": "缓存翻译结果",
+        "hint": "在当前插件进程中缓存接口翻译结果，减少重复请求。"
+      }
+    }
   },
-  "api_timeout_seconds": {
-    "type": "int",
-    "default": 10,
-    "title": "API 请求超时秒数",
-    "description": "TruckersMP/Trucky/VTCM 接口的请求超时时间。"
-  },
-  "extra_api_bases": {
-    "type": "string",
-    "default": "",
-    "title": "额外的 API 源（可选）",
-    "description": "填写自己的 VTCM 数据源地址，多个用逗号分隔，可省略 https:// 前缀。填写的源会排在内置源前面优先使用，全部失败后自动降级到内置源（evmapi.cxnnn.cn / evmapi.114512.xyz）。留空则只用内置源。"
-  },
-  "extra_tile_ets_url": {
-    "type": "string",
-    "default": "",
-    "title": "自定义 ETS2 地图瓦片地址（可选）",
-    "description": "形如 https://example.com/ets/{z}/{x}/{y}.png，必须带 {z}/{x}/{y} 三个占位符。留空则使用内置瓦片源。"
-  },
-  "extra_tile_promods_url": {
-    "type": "string",
-    "default": "",
-    "title": "自定义 ProMods 地图瓦片地址（可选）",
-    "description": "形如 https://example.com/promods/{z}/{x}/{y}.png，必须带 {z}/{x}/{y} 三个占位符。留空则使用内置瓦片源。"
-  },
-  "dlc_list_image": {
-    "type": "bool",
-    "default": false,
-    "title": "DLC列表使用图片输出",
-    "description": "开启后，DLC列表将调用文本转图像服务以图片形式发送。"
-  },
-  "tmp_update_check_enable": {
-    "type": "bool",
-    "default": true,
-    "title": "自动检测联机插件更新",
-    "description": "定时查询 TruckersMP 官方版本接口，检测到联机插件版本或支持的游戏版本变化时，自动向受支持的群聊推送更新通知，Discord 频道除外。"
-  },
-  "tmp_update_check_interval_minutes": {
-    "type": "int",
-    "default": 10,
-    "title": "更新检测间隔（分钟）",
-    "description": "自动检测联机插件版本的间隔，最小 5 分钟。"
-  },
-  "tmp_update_exclude_groups": {
-    "type": "string",
-    "default": "",
-    "title": "不接收更新通知的群号",
-    "description": "填写群号，多个用逗号、空格或换行分隔，这些群不会收到自动更新通知。留空表示推送到所有受支持的群（Discord 频道除外），填写 * 可屏蔽全部群。"
-  },
-  "tmp_update_notify_first_run": {
-    "type": "bool",
-    "default": false,
-    "title": "首次检测时也推送通知（测试用）",
-    "description": "首次运行、还没有版本记录时，也立即推送一次当前版本通知，便于测试推送是否正常。"
-  },
-  "tmp_update_send_delay_seconds": {
-    "type": "int",
-    "default": 2,
-    "title": "群推送间隔（秒）",
-    "description": "依次向多个群发送更新通知时的间隔，避免发送过快触发风控，建议 1~5 秒。"
+  "update_notify": {
+    "type": "object",
+    "description": "联机插件更新通知",
+    "hint": "定时检测 TMP 联机插件版本，并向指定群推送更新通知。",
+    "items": {
+      "enable": {
+        "type": "bool",
+        "default": false,
+        "description": "启用自动更新检测",
+        "hint": "开启后按设定间隔检测版本变化。Discord 频道不推送。"
+      },
+      "interval_minutes": {
+        "type": "int",
+        "default": 30,
+        "description": "检测间隔（分钟）",
+        "hint": "自动检测联机插件版本的时间间隔，最短 5 分钟。",
+        "slider": {"min": 5, "max": 180, "step": 5}
+      },
+      "include_groups": {
+        "type": "list",
+        "default": [],
+        "description": "接收通知的群（选择会话）",
+        "hint": "通过“显示会话”选择一个或多个群，仅这些群接收通知。留空表示所有受支持的群。",
+        "_special": "umo"
+      },
+      "notify_first_run": {
+        "type": "bool",
+        "default": false,
+        "description": "首次检测也推送（测试用）",
+        "hint": "首次运行尚无版本基线时也推送一次当前版本，便于验证通知链路。"
+      },
+      "send_delay_seconds": {
+        "type": "int",
+        "default": 2,
+        "description": "群推送间隔（秒）",
+        "hint": "依次向多个群发送通知时的间隔，避免触发风控，建议 1～5 秒。",
+        "slider": {"min": 0, "max": 30, "step": 1}
+      }
+    }
   }
 }

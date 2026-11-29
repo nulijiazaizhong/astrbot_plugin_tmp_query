@@ -2,48 +2,56 @@
 
 import asyncio
 import os
-import re
-import socket
-from typing import Any, Dict, List, Optional
-from urllib.parse import urlsplit
+from typing import Any, Dict, Optional
 
 import aiohttp
 
+from ..clients.map_provider import MapProvider
+from ..clients.tmp_api import TMPAPIClient
+from ..config.settings import PluginSettings
+from ..core.http import HttpClient
+from ..core.logging import PluginLogger
+from ..repositories.bindings import BindingRepository
+from ..services.location import LocationService
+from ..services.dlc import DlcService
+from ..services.event import EventService
+from ..services.footprint import FootprintService
+from ..services.map import MapService
+from ..services.player import PlayerService
+from ..services.ranking import RankingService
+from ..services.server import ServerService
+from ..services.violation import ViolationService
+from ..services.version import VersionService
+from ..services.vtc import VtcService
 from .astrbot_compat import StarTools, logger
-from .shared import PLUGIN_ROOT, is_safe_http_url
+from .shared import PLUGIN_ROOT
 
 
 class LifecycleMixin:
-    DEFAULT_API_BASES = ("https://evmapi.cxnnn.cn", "https://evmapi.114512.xyz")
-
-    VTC_HISTORY_API_BASES = DEFAULT_API_BASES
-
     def __init__(self, context, config=None):
         super().__init__(context)
         self.session: aiohttp.ClientSession | None = None
         self.config = config or {}
+        self.settings = PluginSettings.from_mapping(self.config)
+        self.log = PluginLogger(logger, self.settings.log_level)
+        self.http_client = HttpClient(self.settings.http, self.log)
+        self.tmp_api = TMPAPIClient(self.http_client, self.settings.tmp_api)
+        self.map_provider = MapProvider(self.http_client, self.settings.map)
         self._translate_cache: Dict[str, str] = {}
         self._location_maps_loaded: bool = False
-        self._fullmap_cache: Optional[Dict[str, Any]] = None
-        self._fullmap_cache_ts: float = 0.0
-        self._fullmap_next_fetch_ts: float = 0.0
-        self._fullmap_fetch_lock = asyncio.Lock()
-        self._footprint_request_semaphore = asyncio.Semaphore(6)
 
         self._load_location_maps()
         try:
-            data_dir = StarTools.get_data_dir('astrbot_plugin_tmp_bot')
+            data_dir = StarTools.get_data_dir("astrbot_plugin_tmp_bot")
             os.makedirs(data_dir, exist_ok=True)
-            bind_path = self.config.get('bind_file') or os.path.join(
+            bind_path = self.config.get("bind_file") or os.path.join(
                 data_dir,
-                'tmp_bindings.json',
+                "tmp_bindings.json",
             )
             data_dir = os.path.abspath(os.fspath(data_dir))
             configured_path = str(bind_path)
             candidate = (
-                os.path.join(data_dir, configured_path)
-                if not os.path.isabs(configured_path)
-                else configured_path
+                os.path.join(data_dir, configured_path) if not os.path.isabs(configured_path) else configured_path
             )
             candidate = os.path.abspath(candidate)
             try:
@@ -58,102 +66,67 @@ class LifecycleMixin:
         except Exception:
             fallback_data_dir = os.path.join(
                 PLUGIN_ROOT,
-                'data',
-                'plugin_data',
-                'astrbot_plugin_tmp_bot',
+                "data",
+                "plugin_data",
+                "astrbot_plugin_tmp_bot",
             )
             os.makedirs(fallback_data_dir, exist_ok=True)
-            self.bind_file = os.path.join(fallback_data_dir, 'tmp_bindings.json')
+            self.bind_file = os.path.join(fallback_data_dir, "tmp_bindings.json")
 
         self._tmp_update_state_file = os.path.join(
             os.path.dirname(os.path.abspath(self.bind_file)),
-            'tmp_plugin_update_state.json',
+            "tmp_plugin_update_state.json",
         )
         self._tmp_update_state: Dict[str, Any] = {}
         self._tmp_update_groups: Dict[str, Dict[str, str]] = {}
         self._tmp_update_task: Optional[asyncio.Task] = None
         self._tmp_update_check_lock = asyncio.Lock()
+        self.binding_repository = BindingRepository(self.bind_file, self.log)
+        self.map_service = MapService(self.map_provider)
+        self.player_service = PlayerService(self.tmp_api, self.map_service)
+        self.location_service = LocationService(self.tmp_api, self.map_service)
+        self.server_service = ServerService(self.tmp_api)
+        self.violation_service = ViolationService(self.tmp_api)
+        self.event_service = EventService(self.tmp_api)
+        self.vtc_service = VtcService(self.tmp_api)
+        self.ranking_service = RankingService(self.tmp_api)
+        self.dlc_service = DlcService(self.tmp_api)
+        self.footprint_service = FootprintService(self.tmp_api, self.map_service)
+        self.version_service = VersionService(self.tmp_api)
 
-    def _cfg_bool(self, key: str, default: bool) -> bool:
-        v = self.config.get(key, default)
+    def _cfg_value(self, section: str, key: str, default: Any) -> Any:
+        values = self.config.get(section)
+        if not isinstance(values, dict):
+            return default
+        return values.get(key, default)
+
+    def _cfg_bool(self, section: str, key: str, default: bool) -> bool:
+        v = self._cfg_value(section, key, default)
         if isinstance(v, bool):
             return v
         if isinstance(v, (int, float)):
             return bool(v)
         if isinstance(v, str):
             normalized = v.strip().lower()
-            if normalized in {'1', 'true', 'yes', 'on', '是', '开启', '启用'}:
+            if normalized in {"1", "true", "yes", "on", "是", "开启", "启用"}:
                 return True
-            if normalized in {'0', 'false', 'no', 'off', '否', '关闭', '禁用', ''}:
+            if normalized in {"0", "false", "no", "off", "否", "关闭", "禁用", ""}:
                 return False
         return default
 
-    def _cfg_int(self, key: str, default: int) -> int:
-        try:
-            v = self.config.get(key, default)
-            return max(1, min(120, int(v)))
-        except (TypeError, ValueError):
-            return max(1, min(120, int(default)))
-
-    def _cfg_str(self, key: str, default: str) -> str:
-        v = self.config.get(key, default)
+    def _cfg_str(self, section: str, key: str, default: str) -> str:
+        v = self._cfg_value(section, key, default)
         if v is None:
             return default
+        if isinstance(v, (list, tuple, set)):
+            return "\n".join(str(item) for item in v)
         return str(v)
-
-    @staticmethod
-    def _merge_api_bases(raw, defaults) -> List[str]:
-        """把用户填写的额外 API 源拼到内置源前面。
-
-        支持逗号 / 空格 / 换行分隔，允许省略 `https://` 前缀；
-        不含域名的条目会被忽略并打日志，重复项自动去重。
-        """
-        merged: List[str] = []
-        for chunk in re.split(r"[,\s]+", str(raw or "")):
-            item = chunk.strip().rstrip("/")
-            if not item:
-                continue
-            if not item.lower().startswith(("http://", "https://")):
-                item = "https://" + item
-            if not is_safe_http_url(item, allow_local_http=True):
-                logger.warning(f"忽略格式不安全的 API 源: {chunk.strip()}")
-                continue
-            host = (urlsplit(item).hostname or "").lower()
-            if "." not in host and host.lower() not in {"localhost", "127.0.0.1", "::1"}:
-                logger.warning(f"忽略无效的 API 源（缺少域名）: {chunk.strip()}")
-                continue
-            if host.lower() == "da.vtcm.link":
-                logger.warning("忽略已移除的旧 API 源: da.vtcm.link")
-                continue
-            if item not in merged:
-                merged.append(item)
-        for d in defaults or ():
-            d = str(d).rstrip("/")
-            if d and d not in merged:
-                merged.append(d)
-        return merged
-
-    def _api_bases(self, defaults=None) -> List[str]:
-        """当前生效的 API 源列表：用户自定义的排在最前，内置源兜底。"""
-        return self._merge_api_bases(
-            self._cfg_str('extra_api_bases', ''),
-            self.DEFAULT_API_BASES if defaults is None else defaults,
-        )
 
     async def initialize(self):
         if self.session is not None and not self.session.closed:
             return
-        timeout_sec = max(1, self._cfg_int('api_timeout_seconds', 10))
-        # 使用 IPv4 优先的连接器，并允许读取环境代理设置（与浏览器/系统行为更一致）
-        connector = aiohttp.TCPConnector(family=socket.AF_INET)
-        self.session = aiohttp.ClientSession(
-            headers={'User-Agent': 'astrBot-TMP-Plugin/v2.0.0'},
-            timeout=aiohttp.ClientTimeout(total=timeout_sec),
-            connector=connector,
-            trust_env=True
-        )
-        logger.info(f"TMP Bot 插件HTTP会话已创建，超时 {timeout_sec}s")
-        logger.info(f"TMP Bot 插件 API 源（按优先级）: {' -> '.join(self._api_bases())}")
+        self.session = await self.http_client.start()
+        self.log.info(f"接口: {self.settings.tmp_api.base_url}; 地图资源: {self.settings.map.base_url}")
         self._load_tmp_update_state()
         self._start_tmp_update_task()
 
@@ -171,7 +144,6 @@ class LifecycleMixin:
             if self._tmp_update_state or self._tmp_update_groups:
                 self._save_tmp_update_state()
         finally:
-            if self.session is not None:
-                await self.session.close()
-                self.session = None
+            await self.http_client.close()
+            self.session = None
         logger.info("TMP Bot 插件已卸载")

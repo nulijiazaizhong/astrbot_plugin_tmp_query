@@ -1,16 +1,16 @@
 name: astrbot_plugin_tmp_bot
 description: 欧洲卡车模拟2 TMP查询机器人 - 支持玩家信息查询、位置查询、服务器状态查询、里程排行榜、地图DLC、足迹等功能
-version: v2.0.0
+version: v2.0.1
 main: main.py
 author: BGYdook,晚安（Goodnight_An）
-homepage: https://github.com/BGYdook/astrbot-plugin-tmp-bot
-repo: https://github.com/BGYdook/astrbot-plugin-tmp-bot
-license: MIT
+homepage: https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query
+repo: https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query
+license: GPL-3.0
 support_platforms:
   - aiocqhttp
   - qq_official
   - discord
-astrbot_version: ">=4.5"
+astrbot_version: ">=4.29.4"
 
 # 插件功能特性
 features:
@@ -20,7 +20,7 @@ features:
   - 欧卡/美卡服务器状态查询
   - 玩家违规记录查询
   - TruckersMP 游戏内时间查询
-  - TruckersMP 今日活动与活动详情查询
+  - TruckersMP 活动详情查询
   - TruckersMP VTC 车队资料查询
   - 总里程与今日里程排行榜
   - 地图DLC列表查询（图片输出）
@@ -43,60 +43,63 @@ commands:
     description: 查询并渲染玩家位置信息（底图+玩家点）
     usage: 定位 123456 或 定位（使用绑定ID）
   - name: 服务器
-    description: 查询 TruckersMP 欧卡服务器状态
-    usage: 服务器
-  - name: 美卡服务器
-    description: 查询 TruckersMP 美卡服务器状态
-    usage: 美卡服务器
+    description: 服务器指令组；使用 服务器 帮助 查看 ETS2/ATS 查询按钮
+    usage: 服务器 ETS2 或 服务器 ATS
   - name: 查违规
     description: 查询玩家公开的 TMP 违规/封禁记录
     usage: 查违规 123456 或 查违规（使用绑定 ID）
-  - name: 时间
+  - name: 服务器 时间
     description: 查询 TruckersMP 当前游戏内时间
-    usage: 时间
-  - name: 今日活动
-    description: 查询 TruckersMP 今日活动
-    usage: 今日活动
+    usage: 服务器 时间
   - name: 活动
     description: 按活动 ID 查询 TruckersMP 活动详情
     usage: 活动 38603
   - name: VTC
     description: 按 VTC ID 查询 TruckersMP 车队资料
     usage: vtc 67596
-  - name: 排行
-    description: 查看里程排行榜（总里程/今日里程）
-    usage: 排行
+  - name: 服务器 路况
+    description: 查询服务器热门地点路况（等待接口支持）
+    usage: 服务器 路况 s1
+  - name: 总里程排行
+    description: 查看总里程排行榜
+    usage: 总里程排行
+  - name: 今日里程排行
+    description: 查看今日里程排行榜
+    usage: 今日里程排行
+  - name: 足迹
+    description: 查询北京时间当天足迹，支持单服务器和多服务器合并
+    usage: 足迹 或 足迹 s1
+
   - name: DLC
-    description: 列出地图相关 DLC（支持图片输出）
-    usage: DLC
-  - name: DLC列表
-    description: 列出地图相关 DLC（支持图片输出）
-    usage: DLC列表
-  - name: 地图DLC
-    description: 列出地图相关 DLC（支持图片输出）
-    usage: 地图DLC
-  - name: 帮助
-    description: 查看插件命令帮助
-    usage: 帮助
+    description: DLC 指令组；使用 DLC 帮助 查看分类按钮
+    usage: DLC 帮助
+  - name: DLC 全部
+    description: 列出全部 DLC（DLC 列表 为等价别名，支持图片输出）
+    usage: DLC 全部
+  - name: DLC 地图
+    description: 仅列出地图 DLC（支持图片输出）
+    usage: DLC 地图
+  - name: TMP菜单
+    description: 查看插件命令帮助；QQ 官方显示快捷按钮，其他平台显示深色菜单图片
+    usage: TMP菜单
 
 # 使用说明
 usage: |
   本插件为欧洲卡车模拟2 TMP查询机器人，提供以下功能：
-  
+
   1. 玩家信息查询 - 查询TMP玩家的基本信息和游戏数据
   2. 位置查询 - 实时查询玩家在游戏中的位置信息
-  3. 服务器状态 - 使用「服务器」查询欧卡，使用「美卡服务器」查询美卡
+  3. 服务器状态 - 使用「服务器 ETS2」查询欧卡，使用「服务器 ATS」查询美卡
   4. 路况信息 - 查询热门地点的实时路况信息
   5. 排行榜 - 查看总里程和今日里程排行榜
   6. 绑定功能 - 绑定TMPID后可省略在命令中输入ID
-  7. 更新通知 - 定时检测 TMP 联机插件版本，更新后自动推送到受支持的群聊（Discord 频道除外，可在配置中排除指定群）
-  8. 美卡服务器 - 查询 TruckersMP 美卡服务器实时状态
+  7. 更新通知 - 定时检测 TMP 联机插件版本，更新后自动推送到受支持的群聊（Discord 频道除外，可在配置中指定接收通知的群）
+  8. 美卡服务器 - 使用「服务器 ATS」查询 TruckersMP 美卡服务器实时状态
   9. 违规查询 - 查询玩家公开的违规和封禁记录
-  10. 游戏时间 - 查询 TruckersMP 当前游戏内时间
-  11. 今日活动 - 查询 TruckersMP 今日活动
-  12. 活动 - 按活动 ID 查询活动详情
-  13. VTC - 按车队 ID 查询 VTC 资料
-  
+  10. 服务器时间 - 使用「服务器 时间」查询 TruckersMP 当前游戏内时间
+  11. 活动 - 按活动 ID 查询活动详情
+  12. VTC - 按车队 ID 查询 VTC 资料
+
   支持的服务器简称：
   - Simulation 1 (简称: s1)
   - Simulation 2 (简称: s2) 
@@ -104,8 +107,7 @@ usage: |
   - Arcade (简称: a)
 
 # 数据来源
-data_source: TMP官方API
-api_docs: https://docs.truckersmp.com/web-api/
+data_source: https://github.com/nulijiazaizhong/ETS2-TruckersMP-API
 
 keywords:
   - chatbot
@@ -120,7 +122,7 @@ keywords:
   - 游戏查询
   - 排行榜
 
-python_requires: ">=3.10"
+python_requires: ">=3.11"
 dependencies:
   - aiohttp>=3.8.0
   - certifi
