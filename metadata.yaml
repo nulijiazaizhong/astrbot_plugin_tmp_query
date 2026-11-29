@@ -1,8 +1,9 @@
 name: astrbot_plugin_tmp_bot
+display_name: TMP查询
 description: 欧洲卡车模拟2 TMP查询机器人 - 支持玩家信息查询、位置查询、服务器状态查询、里程排行榜、地图DLC、足迹等功能
 version: v2.0.1
 main: main.py
-author: BGYdook,晚安（Goodnight_An）
+author: 晚安（Goodnight_An）
 homepage: https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query
 repo: https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query
 license: GPL-3.0
@@ -108,6 +109,7 @@ usage: |
 
 # 数据来源
 data_source: https://github.com/nulijiazaizhong/ETS2-TruckersMP-API
+map_tile_source: https://github.com/nulijiazaizhong/ETS2-map-toolkit
 
 keywords:
   - chatbot
