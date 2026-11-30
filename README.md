@@ -49,6 +49,61 @@ WebUI 按七个分组显示配置。旧版平铺配置键不再读取，升级�
 
 升级前请备份插件数据目录，并在部署后确认接口与地图服务均可访问。
 
+## 资讯功能依赖与部署配置
+
+资讯命令不是仅调用插件自身的静态数据，而是依赖以下组件按顺序工作：
+
+1. [ETS2-TruckersMP-API](https://github.com/nulijiazaizhong/ETS2-TruckersMP-API)（也可使用 [Srlily/TMP-API 的 go 分支](https://github.com/Srlily/TMP-API/tree/go)）提供 `/api/v1/news/list` 资讯接口和 `/api/v1/other/translation` 翻译接口。
+2. Go API 的 **Index-Translate**（Compose 默认启动）或可选的百度翻译，将英文标题、摘要和正文翻译成中文。
+3. [Astro_Momo](https://github.com/nulijiazaizhong/Astro_Momo) 的 `Sync official news` 工作流定时编写中文文章，并提交到仓库触发 EO 构建。
+4. EO 执行完整 `pnpm build`，生成文章页面和 `/share/<slug>.png` 中文海报。插件返回的 `articleUrl`、`shareUrl` 都以实际博客域名 `/blog/`、`/share/` 为路径。
+
+### Go API 配置
+
+在 API 的 `.env` 或运行环境中设置：
+
+```env
+NEWS_BLOG_BASE_URL=https://blog.yean.team
+API_KEY=你的API访问密钥
+BAIDU_TRANSLATE_APP_ID=可选的百度翻译AppID
+BAIDU_TRANSLATE_KEY=可选的百度翻译密钥
+```
+
+- `NEWS_BLOG_BASE_URL` 必须与实际博客域名一致，否则文章链接和二维码会指向错误站点。
+- Index-Translate 无需额外配置；百度翻译只作为降级方案，两项留空即关闭。
+- FeedBurner 无法直连时，为 API 服务设置 `HTTPS_PROXY` / `HTTP_PROXY`；Docker 内使用宿主机代理地址（例如 `host.docker.internal`），不要直接写容器内的 `127.0.0.1`。
+- 部署后先验证 `/api/v1/news/list?source=scs&limit=1`、`/api/v1/news/list?source=truckersmp&limit=1` 和 `/api/v1/other/translation` 均返回 `code=200`。
+
+### Astro_Momo 与 EO 配置
+
+在 `Astro_Momo` 仓库的 **Settings → Secrets and variables → Actions** 中配置：
+
+| 类型 | 名称 | 用途 |
+| --- | --- | --- |
+| Variable | `TMP_API_BASE_URL` | Go API 的公开地址，例如 `https://dev.tmp-api.yean.team`；可包含或不包含 `/api/v1` |
+| Secret（可选） | `TMP_API_KEY` | API 开启 `API_KEY` 鉴权时填写同一个密钥 |
+
+同时确认：
+
+- Actions 允许 **Read and write**，然后手动运行一次 **Sync official news**；之后每 15 分钟及 `main` 有新提交时自动检查。
+- EO 构建命令为 `pnpm install --frozen-lockfile && pnpm build`，发布目录为 `dist`，Node.js 使用 24。
+- `src/assets/fonts/` 已包含完整 Noto CJK 字体，无需在 EO 安装系统中文字体。
+- 文章可通过 `https://blog.yean.team/blog/<slug>/` 访问，海报可通过 `https://blog.yean.team/share/<slug>.png` 访问。自动通知只有在海报可访问后才会发送，否则会保留到下一轮重试。
+
+### 插件配置
+
+在插件 WebUI 中设置：
+
+| 分组 | 配置 | 说明 |
+| --- | --- | --- |
+| `tmp_api` | `base_url` | Go API 地址，客户端自动补全 `/api/v1` |
+| `tmp_api` | `auth_header` / `auth_value` | 启用鉴权时分别填写 `X-API-Key` 和 `API_KEY`，不需要时留空 |
+| `news_notify` | `enable` | 是否自动检测 SCS 与 TruckersMP 新资讯 |
+| `news_notify` | `notify_first_run` | 建议保持 `false`，首次只记录基线，不推送历史文章；测试时可临时设为 `true` |
+| `update_notify` | `interval_minutes` / `include_groups` / `send_delay_seconds` | 资讯检测复用这些检测间隔、接收群和发送间隔设置 |
+
+插件的 `translation.enable` 用于位置名称翻译，不是资讯中文文章的开关；资讯翻译由上述 Go API 与 Astro_Momo 流程完成。直接输入 `资讯 SCS` / `资讯 TMP` 时所有协议均发送海报和链接，QQ 官方按钮回调只发送链接。
+
 ## 命令
 
 所有命令均在 `main.py` 通过 AstrBot 官方 `command` 以完整命令名注册，并带有描述；按“服务器”和“DLC”进行逻辑分组。独立输入 `服务器` 或 `DLC` 时，会输出文字帮助和查询按钮（QQ 官方机器人同样适用）；`服务器 帮助` 和 `DLC 帮助` 提供相同内容。OneBot 等不支持按钮的平台直接显示纯文本命令帮助，不发送按钮组件或 `[Button unavailable]` 占位标签。
