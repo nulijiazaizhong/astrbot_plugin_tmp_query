@@ -53,7 +53,7 @@ WebUI 按七个分组显示配置。旧版平铺配置键不再读取，升级�
 
 资讯命令不是仅调用插件自身的静态数据，而是依赖以下组件按顺序工作：
 
-1. [ETS2-TruckersMP-API](https://github.com/nulijiazaizhong/ETS2-TruckersMP-API)（也可使用 [Srlily/TMP-API 的 go 分支](https://github.com/Srlily/TMP-API/tree/go)）提供 `/api/v1/news/list` 资讯接口和 `/api/v1/other/translation` 翻译接口。
+1. [ETS2-TruckersMP-API](https://github.com/nulijiazaizhong/ETS2-TruckersMP-API) 提供 `/api/v1/news/list` 资讯接口和 `/api/v1/other/translation` 翻译接口。
 2. Go API 的 **Index-Translate**（Compose 默认启动）或可选的百度翻译，将英文标题、摘要和正文翻译成中文。
 3. [Astro_Momo](https://github.com/nulijiazaizhong/Astro_Momo) 的 `Sync official news` 工作流定时编写中文文章，并提交到仓库触发 EO 构建。
 4. EO 执行完整 `pnpm build`，生成文章页面和 `/share/<slug>.png` 中文海报。插件返回的 `articleUrl`、`shareUrl` 都以实际博客域名 `/blog/`、`/share/` 为路径。
