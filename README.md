@@ -12,7 +12,7 @@
 - 独立部署的 [ETS2-map-toolkit](https://github.com/nulijiazaizhong/ETS2-map-toolkit)
 - 使用图片输出时需要 AstrBot 可用的 HTML 渲染环境；大量使用时建议自渲染服务
 
-在 AstrBot 插件市场搜索 `astrbot_plugin_tmp_bot`，或通过仓库地址安装：
+在 AstrBot 插件市场搜索 `TMP查询`，或通过仓库地址安装：
 
 ```text
 https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query
@@ -31,7 +31,7 @@ WebUI 按七个分组显示配置。旧版平铺配置键不再读取，升级�
 | `http`          | `max_retries=2`、`retry_backoff_seconds=0.25`、`max_response_mb=8`        | 网络错误、429、5xx 的重试和响应大小限制（MB）                                                                   |
 | `display`       | `query_show_avatar_enable=true`、`dlc_list_image=false`、`log_level=INFO` | 玩家头像、其他第三方平台 DLC 图片和日志级别                                                                     |
 | `translation`   | `enable=true`、`cache_enable=false`                                       | 接口翻译和进程内翻译缓存                                                                                        |
-| `news_notify`   | `enable=false`、`notify_first_run=false`                                 | 双平台官方资讯检测；检测间隔、接收群和发送间隔沿用 `update_notify`，海报发布后才推送                             |
+| `news_notify`   | `enable=false`、`notify_first_run=false`                                  | 双平台官方资讯检测；检测间隔、接收群和发送间隔沿用 `update_notify`，海报发布后才推送                            |
 | `update_notify` | `enable=false`、`interval_minutes=30`、`include_groups=[]`                | 自动更新检测、检测间隔；接收通知的群可通过“显示会话”多选                                                        |
 | `update_notify` | `notify_first_run=false`、`send_delay_seconds=2`                          | 首次检测推送开关和群推送间隔                                                                                    |
 
@@ -63,7 +63,7 @@ WebUI 按七个分组显示配置。旧版平铺配置键不再读取，升级�
 在 API 的 `.env` 或运行环境中设置：
 
 ```env
-NEWS_BLOG_BASE_URL=https://blog.yean.team
+NEWS_BLOG_BASE_URL=https://blog.example.com
 API_KEY=你的API访问密钥
 BAIDU_TRANSLATE_APP_ID=可选的百度翻译AppID
 BAIDU_TRANSLATE_KEY=可选的百度翻译密钥
@@ -78,29 +78,29 @@ BAIDU_TRANSLATE_KEY=可选的百度翻译密钥
 
 在 `Astro_Momo` 仓库的 **Settings → Secrets and variables → Actions** 中配置：
 
-| 类型 | 名称 | 用途 |
-| --- | --- | --- |
-| Variable | `TMP_API_BASE_URL` | Go API 的公开地址，例如 `https://dev.tmp-api.yean.team`；可包含或不包含 `/api/v1` |
-| Secret（可选） | `TMP_API_KEY` | API 开启 `API_KEY` 鉴权时填写同一个密钥 |
+| 类型           | 名称               | 用途                                                                           |
+| -------------- | ------------------ | ------------------------------------------------------------------------------ |
+| Variable       | `TMP_API_BASE_URL` | Go API 的公开地址，例如 `https://mp-api.example.com`；可包含或不包含 `/api/v1` |
+| Secret（可选） | `TMP_API_KEY`      | API 开启 `API_KEY` 鉴权时填写同一个密钥                                        |
 
 同时确认：
 
 - Actions 允许 **Read and write**，然后手动运行一次 **Sync official news**；之后每 15 分钟及 `main` 有新提交时自动检查。
 - EO 构建命令为 `pnpm install --frozen-lockfile && pnpm build`，发布目录为 `dist`，Node.js 使用 24。
 - `src/assets/fonts/` 已包含完整 Noto CJK 字体，无需在 EO 安装系统中文字体。
-- 文章可通过 `https://blog.yean.team/blog/<slug>/` 访问，海报可通过 `https://blog.yean.team/share/<slug>.png` 访问。自动通知只有在海报可访问后才会发送，否则会保留到下一轮重试。
+- 文章可通过 `https://blog.example.com/blog/<slug>/` 访问，海报可通过 `https://blog.example.com/share/<slug>.png` 访问。自动通知只有在海报可访问后才会发送，否则会保留到下一轮重试。
 
 ### 插件配置
 
 在插件 WebUI 中设置：
 
-| 分组 | 配置 | 说明 |
-| --- | --- | --- |
-| `tmp_api` | `base_url` | Go API 地址，客户端自动补全 `/api/v1` |
-| `tmp_api` | `auth_header` / `auth_value` | 启用鉴权时分别填写 `X-API-Key` 和 `API_KEY`，不需要时留空 |
-| `news_notify` | `enable` | 是否自动检测 SCS 与 TruckersMP 新资讯 |
-| `news_notify` | `notify_first_run` | 建议保持 `false`，首次只记录基线，不推送历史文章；测试时可临时设为 `true` |
-| `update_notify` | `interval_minutes` / `include_groups` / `send_delay_seconds` | 资讯检测复用这些检测间隔、接收群和发送间隔设置 |
+| 分组            | 配置                                                         | 说明                                                                      |
+| --------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `tmp_api`       | `base_url`                                                   | Go API 地址，客户端自动补全 `/api/v1`                                     |
+| `tmp_api`       | `auth_header` / `auth_value`                                 | 启用鉴权时分别填写 `X-API-Key` 和 `API_KEY`，不需要时留空                 |
+| `news_notify`   | `enable`                                                     | 是否自动检测 SCS 与 TruckersMP 新资讯                                     |
+| `news_notify`   | `notify_first_run`                                           | 建议保持 `false`，首次只记录基线，不推送历史文章；测试时可临时设为 `true` |
+| `update_notify` | `interval_minutes` / `include_groups` / `send_delay_seconds` | 资讯检测复用这些检测间隔、接收群和发送间隔设置                            |
 
 插件的 `translation.enable` 用于位置名称翻译，不是资讯中文文章的开关；资讯翻译由上述 Go API 与 Astro_Momo 流程完成。直接输入 `资讯 SCS` / `资讯 TMP` 时所有协议均发送海报和链接，QQ 官方按钮回调只发送链接。
 
@@ -110,19 +110,19 @@ BAIDU_TRANSLATE_KEY=可选的百度翻译密钥
 
 ### 独立命令
 
-| 命令                          | 功能与当前状态                                                           |
-| ----------------------------- | ------------------------------------------------------------------------ |
-| `绑定 123` / `解绑`           | 绑定或解除 TMP ID；兼容旧绑定及 QQ 官方 OpenID                           |
-| `查询 123` / `查 123`         | 玩家资料、里程、VTC、赞助、封禁摘要、在线状态；`查` 是 `查询` 的官方别名 |
-| `定位 123`                    | 实时坐标、附近玩家、方向、城市和 toolkit 地图                            |
-| `总里程排行` / `今日里程排行` | Top 10 及绑定用户个人名次                                                |
-| `足迹` / `足迹 s1`            | 北京时间当天轨迹；支持 s1、s2、a、p、多服务器合并                        |
-| `查违规 123`                  | 保留命令；完整封禁列表接口缺失，玩家查询仍显示当前摘要                   |
-| `活动 38603`                  | 按活动 ID 查询活动详情，使用 Go 版 `/events/{id}`                        |
-| `VTC 67596`                   | 显示 接口 已有车队资料，缺失字段会注明                                   |
-| `插件版本`                    | TMP 版本、ETS2/ATS 支持版本、当前欧卡版本和当前美卡版本                  |
-| `资讯` / `资讯 SCS` / `资讯 TMP` | 根命令显示 SCS/TMP 按钮；分别查询 SCS Software、TruckersMP 最新资讯 |
-| `TMP菜单`                     | 命令帮助；QQ 官方显示快捷按钮，其他机器人发送统一的深色 T2I 菜单图片     |
+| 命令                             | 功能与当前状态                                                           |
+| -------------------------------- | ------------------------------------------------------------------------ |
+| `绑定 123` / `解绑`              | 绑定或解除 TMP ID；兼容旧绑定及 QQ 官方 OpenID                           |
+| `查询 123` / `查 123`            | 玩家资料、里程、VTC、赞助、封禁摘要、在线状态；`查` 是 `查询` 的官方别名 |
+| `定位 123`                       | 实时坐标、附近玩家、方向、城市和 toolkit 地图                            |
+| `总里程排行` / `今日里程排行`    | Top 10 及绑定用户个人名次                                                |
+| `足迹` / `足迹 s1`               | 北京时间当天轨迹；支持 s1、s2、a、p、多服务器合并                        |
+| `查违规 123`                     | 保留命令；完整封禁列表接口缺失，玩家查询仍显示当前摘要                   |
+| `活动 38603`                     | 按活动 ID 查询活动详情，使用 Go 版 `/events/{id}`                        |
+| `VTC 67596`                      | 显示 接口 已有车队资料，缺失字段会注明                                   |
+| `插件版本`                       | TMP 版本、ETS2/ATS 支持版本、当前欧卡版本和当前美卡版本                  |
+| `资讯` / `资讯 SCS` / `资讯 TMP` | 根命令显示 SCS/TMP 按钮；分别查询 SCS Software、TruckersMP 最新资讯      |
+| `TMP菜单`                        | 命令帮助；QQ 官方显示快捷按钮，其他机器人发送统一的深色 T2I 菜单图片     |
 
 直接输入 `资讯 SCS` / `资讯 TMP` 时，QQ 官方和其他协议都发送 Astro_Momo 中文海报和文章链接；仅 QQ 官方按钮回调固定只发送文章链接，均显式 `use_t2i(False)`。
 
