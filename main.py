@@ -23,7 +23,7 @@ from .features.violations import ViolationsMixin
 from .features.vtc import VtcMixin
 
 
-@register("tmp-bot", "BGYdook", "欧卡2TMP查询插件", "2.0.2", "https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query")
+@register("tmp-bot", "BGYdook", "欧卡2TMP查询插件", "2.0.3", "https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query")
 class TmpBotPlugin(
     LifecycleMixin,
     AvatarMixin,
@@ -148,9 +148,40 @@ class TmpBotPlugin(
             yield result
 
     @filter.command("资讯")
-    async def cmd_tmp_news(self, event: AstrMessageEvent, source: str | None = None):
-        """查询 SCS Software、TruckersMP 最新资讯及分享海报。"""
-        async for result in self._run_command_once(event, self.tmpnews(event, source)):
+    async def cmd_tmp_news_root(self, event: AstrMessageEvent):
+        """显示 SCS 与 TMP 资讯查询按钮。"""
+        if command_text(event).lower() != "资讯":
+            return
+        async for result in self._run_command_once(event, self.tmpnews_help(event)):
+            yield result
+        event.stop_event()
+
+    @filter.command("资讯 SCS")
+    async def cmd_tmp_news_scs(self, event: AstrMessageEvent):
+        """查询 SCS Software 最新资讯及分享海报。"""
+        async for result in self._run_command_once(event, self.tmpnews(event, "scs")):
+            yield result
+
+    @filter.command("资讯 TMP", alias={"资讯 TruckersMP"})
+    async def cmd_tmp_news_tmp(self, event: AstrMessageEvent):
+        """查询 TruckersMP 最新资讯及分享海报。"""
+        async for result in self._run_command_once(event, self.tmpnews(event, "truckersmp")):
+            yield result
+
+    @filter.button_action("tmp-bot:news_scs")
+    async def cb_tmp_news_scs(self, event: AstrMessageEvent):
+        """处理 SCS 资讯按钮并仅返回文章链接。"""
+        if event.get_button_interaction() is None:
+            return
+        async for result in self.tmpnews(event, "scs", force_text=True):
+            yield result
+
+    @filter.button_action("tmp-bot:news_tmp")
+    async def cb_tmp_news_tmp(self, event: AstrMessageEvent):
+        """处理 TMP 资讯按钮并仅返回文章链接。"""
+        if event.get_button_interaction() is None:
+            return
+        async for result in self.tmpnews(event, "truckersmp", force_text=True):
             yield result
 
     @filter.command("TMP菜单")

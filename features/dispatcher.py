@@ -24,7 +24,10 @@ class DispatcherMixin:
         "服务器 帮助": "tmpserver",
         "服务器 时间": "tmpserver_time",
         "插件版本": "tmpversion",
-        "资讯": "tmpnews",
+        "资讯": "tmpnews_help",
+        "资讯 scs": "tmpnews",
+        "资讯 tmp": "tmpnews",
+        "资讯 truckersmp": "tmpnews",
         "tmp菜单": "tmphelp",
     }
     _ARGUMENT_COMMANDS = (
@@ -110,7 +113,7 @@ class DispatcherMixin:
 9. 活动 [活动ID]
 10. VTC [VTC ID]
 11. 插件版本
-12. 资讯 [SCS/TruckersMP/全部]
+12. 资讯 SCS / 资讯 TMP
 13. TMP菜单
 
 服务器指令组:
@@ -157,6 +160,7 @@ DLC 指令组:
                 ("tmp-bot:dlc_type_0", "DLC 玩法"),
             ],
             [("tmp-bot:dlc_type_6", "DLC 免费"), ("tmp-bot:version", "插件版本")],
+            [("tmp-bot:news_scs", "SCS 资讯"), ("tmp-bot:news_tmp", "TMP 资讯")],
         ]
         buttons = [
             ActionRow(

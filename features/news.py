@@ -7,8 +7,8 @@ from typing import Any, Dict
 
 from ..core.exceptions import HttpStatusError
 from ..models.tmp import News
-from .astrbot_compat import AstrMessageEvent, Image, MessageEventResult, Plain, logger
-from .shared import command_text, is_safe_http_url
+from .astrbot_compat import ActionRow, AstrMessageEvent, Button, Image, MessageEventResult, Plain, logger
+from .shared import command_text, is_safe_http_url, supports_button_callbacks
 
 
 class NewsMixin:
@@ -26,8 +26,12 @@ class NewsMixin:
         return self._as_config_bool(self._cfg_value("news_notify", "notify_first_run", False), False)
 
     @staticmethod
-    def _news_result(item: Dict[str, Any]) -> MessageEventResult:
-        article_url = str(item.get("article_url") or "")
+    def _news_result(item: Dict[str, Any], force_text: bool = False, event: AstrMessageEvent | None = None) -> MessageEventResult:
+        article_url = str(item.get("article_url") or item.get("link") or "")
+        get_platform = getattr(event, "get_platform_name", None) if event else None
+        platform = get_platform() if callable(get_platform) else ""
+        if force_text or platform in {"qq_official", "qq_official_webhook"}:
+            return MessageEventResult().message(article_url).use_t2i(False)
         image_url = str(item.get("share_url") or "")
         if not is_safe_http_url(image_url):
             image_url = str(item.get("image") or "")
@@ -35,7 +39,7 @@ class NewsMixin:
         if is_safe_http_url(image_url) and is_safe_http_url(article_url):
             result.chain = [Image.fromURL(image_url), Plain(article_url)]
         else:
-            text = f"{item.get('source_name') or '官方资讯'}：{item.get('title') or '无标题'}\n{item.get('description') or ''}\n{article_url or item.get('link') or ''}"
+            text = f"{item.get('source_name') or '官方资讯'}：{item.get('title') or '无标题'}\n{item.get('description') or ''}\n{article_url}"
             result.chain = [Plain(text.strip())]
         return result.use_t2i(False)
 
@@ -43,19 +47,53 @@ class NewsMixin:
     def _news_dict(item: News) -> Dict[str, Any]:
         return asdict(item)
 
-    async def tmpnews(self, event: AstrMessageEvent, source: str | None = None):
-        """[命令: 资讯] 查询 SCS Software 或 TruckersMP 最新资讯。"""
+    async def tmpnews_help(self, event: AstrMessageEvent):
+        """[命令: 资讯] 显示 SCS 与 TMP 资讯查询按钮。"""
+        help_text = "官方资讯查询\n资讯 SCS：查询 SCS Software 最新资讯\n资讯 TMP：查询 TruckersMP 最新资讯"
+        if not supports_button_callbacks(event):
+            yield MessageEventResult().message(help_text).use_t2i(False)
+            return
+        rows = [
+            ("tmp-bot:news_scs", "SCS 资讯"),
+            ("tmp-bot:news_tmp", "TMP 资讯"),
+        ]
+        buttons = [
+            ActionRow(
+                buttons=[
+                    Button(
+                        id=button_id,
+                        label=label,
+                        action=Button.CallbackAction(data={}),
+                        style=Button.Style.PRIMARY,
+                    )
+                    for button_id, label in rows
+                ],
+                action_timeout=300,
+                fallback_text="当前平台不支持按钮，请发送 资讯 SCS 或 资讯 TMP。",
+            )
+        ]
+        result = MessageEventResult()
+        result.chain = [Plain(help_text), *buttons]
+        yield result.use_t2i(False)
+
+    async def tmpnews(self, event: AstrMessageEvent, source: str | None = None, force_text: bool = False):
+        """[命令: 资讯 SCS/TMP] 查询 SCS Software 或 TruckersMP 最新资讯。"""
         if source is None:
             text = command_text(event)
             source = text[2:].strip() if text.startswith("资讯") else ""
         normalized = str(source or "").strip().lower()
+        if normalized in {"", "全部", "all"}:
+            if not normalized:
+                async for result in self.tmpnews_help(event):
+                    yield result
+                return
         try:
-            if normalized in {"", "全部", "all"}:
+            if normalized in {"全部", "all"}:
                 items = await self.news_service.latest_all()
             else:
                 source_key = self._SOURCE_ALIASES.get(normalized)
                 if not source_key:
-                    yield event.plain_result("用法：资讯 [SCS / TruckersMP / 全部]")
+                    yield event.plain_result("用法：资讯 [SCS / TMP]")
                     return
                 item = await self.news_service.latest(source_key)
                 items = [item] if item else []
@@ -70,7 +108,7 @@ class NewsMixin:
             yield event.plain_result("暂时未获取到资讯，请稍后重试。")
             return
         for item in items:
-            yield self._news_result(self._news_dict(item))
+            yield self._news_result(self._news_dict(item), force_text=force_text, event=event)
 
     async def _check_news_update(self) -> None:
         async with self._news_update_check_lock:
