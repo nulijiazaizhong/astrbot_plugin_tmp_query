@@ -26,11 +26,9 @@ class NewsMixin:
         return self._as_config_bool(self._cfg_value("news_notify", "notify_first_run", False), False)
 
     @staticmethod
-    def _news_result(item: Dict[str, Any], force_text: bool = False, event: AstrMessageEvent | None = None) -> MessageEventResult:
+    def _news_result(item: Dict[str, Any], force_text: bool = False) -> MessageEventResult:
         article_url = str(item.get("article_url") or item.get("link") or "")
-        get_platform = getattr(event, "get_platform_name", None) if event else None
-        platform = get_platform() if callable(get_platform) else ""
-        if force_text or platform in {"qq_official", "qq_official_webhook"}:
+        if force_text:
             return MessageEventResult().message(article_url).use_t2i(False)
         image_url = str(item.get("share_url") or "")
         if not is_safe_http_url(image_url):
@@ -108,7 +106,7 @@ class NewsMixin:
             yield event.plain_result("暂时未获取到资讯，请稍后重试。")
             return
         for item in items:
-            yield self._news_result(self._news_dict(item), force_text=force_text, event=event)
+            yield self._news_result(self._news_dict(item), force_text=force_text)
 
     async def _check_news_update(self) -> None:
         async with self._news_update_check_lock:
@@ -130,8 +128,15 @@ class NewsMixin:
                 new_items = new_items[-3:] if self._news_notify_first_run() else []
 
             pending = state.get("pending")
+            if (first_run and not self._news_notify_first_run()) or (
+                isinstance(pending, dict) and pending.get("kind") == "baseline" and not self._news_notify_first_run()
+            ):
+                pending = None
             if not isinstance(pending, dict) or not isinstance(pending.get("items"), list):
-                pending = {"items": [], "notified": [], "attempts": 0}
+                pending = {"items": [], "notified": [], "attempts": 0, "kind": "update"}
+            pending.setdefault("kind", "update")
+            if first_run:
+                pending["kind"] = "baseline"
             pending_items = [item for item in pending["items"] if isinstance(item, dict) and item.get("id")]
             pending_ids = {str(item["id"]) for item in pending_items}
             for item in new_items:
