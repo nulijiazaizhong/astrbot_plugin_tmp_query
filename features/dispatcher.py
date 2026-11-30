@@ -24,6 +24,7 @@ class DispatcherMixin:
         "服务器 帮助": "tmpserver",
         "服务器 时间": "tmpserver_time",
         "插件版本": "tmpversion",
+        "资讯": "tmpnews",
         "tmp菜单": "tmphelp",
     }
     _ARGUMENT_COMMANDS = (
@@ -32,6 +33,7 @@ class DispatcherMixin:
         (re.compile(r"定位(?:\s*\d+)?"), "tmplocate"),
         (re.compile(r"足迹(?:\s*\S+)?(?:\s*\d+)?"), "tmptoday_footprint"),
         (re.compile(r"查违规(?:\s*\d+)?"), "tmpviolations"),
+        (re.compile(r"资讯(?:\s+(?:scs|scs software|truckersmp|tmp|全部|all))?"), "tmpnews"),
         (re.compile(r"活动\s*\d+"), "tmpevent_detail"),
         (re.compile(r"vtc\s*\d+"), "tmpvtc_info"),
         (re.compile(r"服务器 路况(?:\s*\S+)?"), "tmptraffic"),
@@ -108,7 +110,8 @@ class DispatcherMixin:
 9. 活动 [活动ID]
 10. VTC [VTC ID]
 11. 插件版本
-12. TMP菜单
+12. 资讯 [SCS/TruckersMP/全部]
+13. TMP菜单
 
 服务器指令组:
 - 服务器 帮助（显示 ETS2/ATS、路况 s1、游戏时间按钮）

@@ -25,6 +25,7 @@ from ..models.tmp import (
     MapPlayer,
     MapPlayerHistory,
     MileageRanking,
+    News,
     Player,
     PlayerMileage,
     Server,
@@ -248,6 +249,13 @@ class TMPAPIClient:
         if dlc_type is not None and dlc_type not in {0, 1, 2, 3, 4, 5, 6}:
             raise ValueError("DLC type 必须在 0..6")
         return parse_models(Dlc, await self._get("/dlc/list", {"type": dlc_type}))
+
+    async def news_list(self, source: str | None = None, limit: int = 10) -> list[News]:
+        if source is not None and source not in {"scs", "truckersmp"}:
+            raise ValueError("资讯 source 仅支持 scs、truckersmp")
+        if not 1 <= limit <= 100:
+            raise ValueError("资讯 limit 必须在 1..100")
+        return parse_models(News, await self._get("/news/list", {"source": source, "limit": limit}))
 
     async def tmp_version(self) -> TmpVersion:
         return TmpVersion.from_dict(await self._get("/other/tmpVersion"))

@@ -17,6 +17,7 @@ from ..services.dlc import DlcService
 from ..services.event import EventService
 from ..services.footprint import FootprintService
 from ..services.map import MapService
+from ..services.news import NewsService
 from ..services.player import PlayerService
 from ..services.ranking import RankingService
 from ..services.server import ServerService
@@ -81,6 +82,7 @@ class LifecycleMixin:
         self._tmp_update_groups: Dict[str, Dict[str, str]] = {}
         self._tmp_update_task: Optional[asyncio.Task] = None
         self._tmp_update_check_lock = asyncio.Lock()
+        self._news_update_check_lock = asyncio.Lock()
         self.binding_repository = BindingRepository(self.bind_file, self.log)
         self.map_service = MapService(self.map_provider)
         self.player_service = PlayerService(self.tmp_api, self.map_service)
@@ -93,6 +95,7 @@ class LifecycleMixin:
         self.dlc_service = DlcService(self.tmp_api)
         self.footprint_service = FootprintService(self.tmp_api, self.map_service)
         self.version_service = VersionService(self.tmp_api)
+        self.news_service = NewsService(self.tmp_api)
 
     def _cfg_value(self, section: str, key: str, default: Any) -> Any:
         values = self.config.get(section)

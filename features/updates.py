@@ -329,24 +329,29 @@ class UpdateMixin:
             return None
 
     def _start_tmp_update_task(self) -> None:
-        if not self._tmp_update_enabled():
-            logger.info("联机插件自动更新检测已关闭")
+        version_enabled = self._tmp_update_enabled()
+        news_enabled = self._news_notify_enabled()
+        if not version_enabled and not news_enabled:
+            logger.info("联机插件与官方资讯自动更新检测均已关闭")
             return
         if self._tmp_update_task and not self._tmp_update_task.done():
             return
         self._tmp_update_task = asyncio.create_task(self._tmp_update_loop())
-        logger.info(f"联机插件自动更新检测已启动，检测间隔 {self._tmp_update_interval_seconds() // 60} 分钟")
+        logger.info(f"自动更新检测已启动，检测间隔 {self._tmp_update_interval_seconds() // 60} 分钟")
 
     async def _tmp_update_loop(self) -> None:
         try:
             await asyncio.sleep(min(30, self._tmp_update_interval_seconds()))
             while True:
                 try:
-                    await self._check_tmp_plugin_update()
+                    if self._tmp_update_enabled():
+                        await self._check_tmp_plugin_update()
+                    if self._news_notify_enabled():
+                        await self._check_news_update()
                 except asyncio.CancelledError:
                     raise
                 except Exception as e:
-                    logger.error(f"联机插件自动更新检测异常: {e}", exc_info=True)
+                    logger.error(f"自动更新检测异常: {e}", exc_info=True)
                 await asyncio.sleep(self._tmp_update_interval_seconds())
         except asyncio.CancelledError:
             logger.info("联机插件自动更新检测任务已停止")

@@ -10,6 +10,7 @@ from .features.footprint import FootprintMixin
 from .features.lifecycle import LifecycleMixin
 from .features.location import LocationMixin
 from .features.maps import MapMixin
+from .features.news import NewsMixin
 from .features.player import PlayerMixin
 from .features.ranking import RankingMixin
 from .features.rendering import RenderingMixin
@@ -22,7 +23,7 @@ from .features.violations import ViolationsMixin
 from .features.vtc import VtcMixin
 
 
-@register("tmp-bot", "BGYdook", "欧卡2TMP查询插件", "2.0.0", "https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query")
+@register("tmp-bot", "BGYdook", "欧卡2TMP查询插件", "2.0.2", "https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query")
 class TmpBotPlugin(
     LifecycleMixin,
     AvatarMixin,
@@ -39,6 +40,7 @@ class TmpBotPlugin(
     ServersMixin,
     TrafficMixin,
     TranslationMixin,
+    NewsMixin,
     UpdateMixin,
     ViolationsMixin,
     VtcMixin,
@@ -143,6 +145,12 @@ class TmpBotPlugin(
     async def cmd_tmp_plugin_version(self, event: AstrMessageEvent):
         """查询 TMP 联机插件版本及其支持的游戏版本。"""
         async for result in self._run_command_once(event, self.tmpversion(event)):
+            yield result
+
+    @filter.command("资讯")
+    async def cmd_tmp_news(self, event: AstrMessageEvent, source: str | None = None):
+        """查询 SCS Software、TruckersMP 最新资讯及分享海报。"""
+        async for result in self._run_command_once(event, self.tmpnews(event, source)):
             yield result
 
     @filter.command("TMP菜单")

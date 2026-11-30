@@ -1,7 +1,7 @@
 name: astrbot_plugin_tmp_bot
 display_name: TMP查询
 description: 欧洲卡车模拟2 TMP查询机器人 - 支持玩家信息查询、位置查询、服务器状态查询、里程排行榜、地图DLC、足迹等功能
-version: v2.0.1
+version: v2.0.2
 main: main.py
 author: 晚安（Goodnight_An）
 homepage: https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query
@@ -28,6 +28,7 @@ features:
   - 支持TMPID绑定功能
   - 支持自定义 API 源与地图瓦片源
   - 自动检测 TMP 联机插件更新并推送群聊
+  - SCS Software、TruckersMP 资讯查询与海报推送
 
 # 支持的命令列表
 commands:
@@ -83,6 +84,9 @@ commands:
   - name: TMP菜单
     description: 查看插件命令帮助；QQ 官方显示快捷按钮，其他平台显示深色菜单图片
     usage: TMP菜单
+  - name: 资讯
+    description: 查询 SCS Software、TruckersMP 最新资讯及 Astro_Momo 分享海报
+    usage: 资讯 或 资讯 SCS / TruckersMP / 全部
 
 # 使用说明
 usage: |

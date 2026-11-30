@@ -1,5 +1,13 @@
 ## 更新内容
 
+## 版本 v2.0.2
+
+- 新增 `资讯`、`资讯 SCS`、`资讯 TruckersMP`、`资讯 全部` 命令，返回 Astro_Momo 中文分享海报和文章链接。
+- 新增 `news_notify` 配置分组，支持 SCS Software 与 TruckersMP 新资讯自动检测；首次默认仅记录基线，不推送历史文章。
+- 推送前确认博客文章和海报已经发布，支持群聊去重、失败重试、重启后断点续推；检测间隔、接收群和发送间隔沿用 `update_notify`。
+- 配合 Go API 与 Astro_Momo 自动翻译中文标题、摘要和正文，保留原文章图片、链接和排版；FeedBurner 支持通过代理获取。
+- 优化中文海报的中英文混排、省略号和二维码文字对齐；资讯源不再包含 ProMods，其他地图和服务器 ProMods 功能保持不变。
+
 ## Unreleased
 
 ### 架构与数据源
@@ -32,7 +40,7 @@
 - 地图配置支持多选：`map.sources` 逗号分隔多个地图 source，`map.games` 逗号分隔可用游戏（默认 `ETS2,ATS`）；默认游戏固定为 ETS2，不在列表内时取列表首个游戏。
 - 从 WebUI 移除 `map_default_game`、`map_default_source`、`map_metadata_ttl_seconds`、`map_cache_max_entries`、`http_timeout_seconds`、`http_max_connections`、`http_max_connections_per_host`，代码固定使用内置值（ETS2 / TMP / 300 秒 / 64 条 / 10 秒 / 100 / 20），配置文件残留同名旧值不再读取。
 - 更新通知群配置使用 `update_notify.include_groups` 接收名单。留空表示推送到所有受支持的群，填写后仅名单内的群接收；`*` 等同于留空。旧平铺键不再读取。
-- WebUI 配置重写为 `tmp_api`、`map`、`http`、`display`、`translation`、`update_notify` 六个 object 分组；认证值使用密码框，日志级别使用下拉框，并发、重试和通知间隔使用滑块，重试退避改为 float。旧平铺配置键不再读取，升级后需重新填写。
+- WebUI 配置重写为 `tmp_api`、`map`、`http`、`display`、`translation`、`news_notify`、`update_notify` 七个 object 分组；认证值使用密码框，日志级别使用下拉框，并发、重试和通知间隔使用滑块，重试退避改为 float。旧平铺配置键不再读取，升级后需重新填写。
 - `update_notify.include_groups` 改为 `_special: "umo"` 的会话多选列表，可通过 WebUI“显示会话”选择接收通知的群；字符串群号配置和原有匹配规则继续兼容。
 - `map.games` 和 `map.sources` 改为带中文标签的多选下拉列表，不再需要手动填写逗号分隔字符串；原有字符串和数组解析均保留。
 - HTTP 响应大小上限改为按 MB 配置（`http.max_response_mb`，默认 8 MB），内部按 1024×1024 转换为字节；旧 `max_response_bytes` 配置不再读取。

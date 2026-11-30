@@ -167,6 +167,23 @@ class MileageRanking(ApiModel):
 
 
 @dataclass(frozen=True)
+class News(ApiModel):
+    id: str
+    slug: str
+    source: str
+    source_name: str
+    title: str
+    description: str
+    image: str
+    link: str
+    article_url: str
+    share_url: str
+    published_at: str
+    author: str | None = None
+    categories: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
 class Dlc(ApiModel):
     app_id: int = field(metadata=_alias("appId"))
     name: str | None = None
