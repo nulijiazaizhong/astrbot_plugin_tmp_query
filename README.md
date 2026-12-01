@@ -64,12 +64,15 @@ WebUI 按七个分组显示配置。旧版平铺配置键不再读取，升级�
 
 ```env
 NEWS_BLOG_BASE_URL=https://blog.example.com
+NEWS_GITHUB_REPOSITORY=nulijiazaizhong/Astro_Momo
+NEWS_GITHUB_TOKEN=具有目标仓库Contents读写权限的GitHubToken
 API_KEY=你的API访问密钥
 BAIDU_TRANSLATE_APP_ID=可选的百度翻译AppID
 BAIDU_TRANSLATE_KEY=可选的百度翻译密钥
 ```
 
 - `NEWS_BLOG_BASE_URL` 必须与实际博客域名一致，否则文章链接和二维码会指向错误站点。
+- 配置 `NEWS_GITHUB_TOKEN` 后，API 发现新文章会主动触发 `Sync official news`；Token 只需目标仓库的 Contents 读写权限。留空时仅使用定时同步，不建议用于生产环境。
 - Index-Translate 无需额外配置；百度翻译只作为降级方案，两项留空即关闭。
 - FeedBurner 无法直连时，为 API 服务设置 `HTTPS_PROXY` / `HTTP_PROXY`；Docker 内使用宿主机代理地址（例如 `host.docker.internal`），不要直接写容器内的 `127.0.0.1`。
 - 部署后先验证 `/api/v1/news/list?source=scs&limit=1`、`/api/v1/news/list?source=truckersmp&limit=1` 和 `/api/v1/other/translation` 均返回 `code=200`。
@@ -85,7 +88,7 @@ BAIDU_TRANSLATE_KEY=可选的百度翻译密钥
 
 同时确认：
 
-- Actions 允许 **Read and write**，然后手动运行一次 **Sync official news**；之后每 15 分钟及 `main` 有新提交时自动检查。
+- Actions 允许 **Read and write**，然后手动运行一次 **Sync official news**；之后每 15 分钟、`main` 有新提交或收到 API 的 `official-news-updated` 事件时自动检查。
 - EO 构建命令为 `pnpm install --frozen-lockfile && pnpm build`，发布目录为 `dist`，Node.js 使用 24。
 - `src/assets/fonts/` 已包含完整 Noto CJK 字体，无需在 EO 安装系统中文字体。
 - 文章可通过 `https://blog.example.com/blog/<slug>/` 访问，海报可通过 `https://blog.example.com/share/<slug>.png` 访问。自动通知只有在海报可访问后才会发送，否则会保留到下一轮重试。
