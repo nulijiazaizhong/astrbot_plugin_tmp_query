@@ -329,15 +329,13 @@ class UpdateMixin:
             return None
 
     def _start_tmp_update_task(self) -> None:
-        version_enabled = self._tmp_update_enabled()
-        news_enabled = self._news_notify_enabled()
-        if not version_enabled and not news_enabled:
-            logger.info("联机插件与官方资讯自动更新检测均已关闭")
+        if not self._tmp_update_enabled():
+            logger.info("联机插件自动更新检测已关闭")
             return
         if self._tmp_update_task and not self._tmp_update_task.done():
             return
         self._tmp_update_task = asyncio.create_task(self._tmp_update_loop())
-        logger.info(f"自动更新检测已启动，检测间隔 {self._tmp_update_interval_seconds() // 60} 分钟")
+        logger.info(f"联机插件自动更新检测已启动，检测间隔 {self._tmp_update_interval_seconds() // 60} 分钟")
 
     async def _tmp_update_loop(self) -> None:
         try:
@@ -346,12 +344,10 @@ class UpdateMixin:
                 try:
                     if self._tmp_update_enabled():
                         await self._check_tmp_plugin_update()
-                    if self._news_notify_enabled():
-                        await self._check_news_update()
                 except asyncio.CancelledError:
                     raise
                 except Exception as e:
-                    logger.error(f"自动更新检测异常: {e}", exc_info=True)
+                    logger.error(f"联机插件自动更新检测异常: {e}", exc_info=True)
                 await asyncio.sleep(self._tmp_update_interval_seconds())
         except asyncio.CancelledError:
             logger.info("联机插件自动更新检测任务已停止")
@@ -418,6 +414,10 @@ class UpdateMixin:
             if origin
         }
         pending["notified"] = sorted(notified_set)
+        version_key = list(self._tmp_version_key(snapshot))
+        notified_versions = self._tmp_update_state.get("notified_versions")
+        if not isinstance(notified_versions, dict):
+            notified_versions = {}
 
         if not hasattr(self.context, "send_message"):
             logger.warning("当前 AstrBot 版本不允许主动发送消息，无法推送联机插件更新通知")
@@ -440,7 +440,7 @@ class UpdateMixin:
         for group_key, (origin, info) in groups_by_key.items():
             if group_key not in allowed_keys:
                 continue
-            if group_key in notified_set:
+            if group_key in notified_set or notified_versions.get(group_key) == version_key:
                 skipped_count += 1
                 continue
             targets.append((origin, info))
@@ -477,7 +477,10 @@ class UpdateMixin:
                 )
                 if ok is False:
                     raise RuntimeError("未找到匹配的平台适配器")
-                notified_set.add(self._tmp_update_group_key(origin, info))
+                group_key = self._tmp_update_group_key(origin, info)
+                notified_set.add(group_key)
+                notified_versions[group_key] = version_key
+                self._tmp_update_state["notified_versions"] = notified_versions
                 pending["notified"] = sorted(notified_set)
                 self._save_tmp_update_state()
                 sent += 1

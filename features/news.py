@@ -25,6 +25,38 @@ class NewsMixin:
     def _news_notify_first_run(self) -> bool:
         return self._as_config_bool(self._cfg_value("news_notify", "notify_first_run", False), False)
 
+    def _news_update_interval_seconds(self) -> int:
+        try:
+            minutes = int(self._cfg_value("news_notify", "interval_minutes", 360))
+        except Exception:
+            minutes = 360
+        return max(minutes, 30) * 60
+
+    def _start_news_update_task(self) -> None:
+        if not self._news_notify_enabled():
+            logger.info("官方资讯自动更新检测已关闭")
+            return
+        if self._news_update_task and not self._news_update_task.done():
+            return
+        self._news_update_task = asyncio.create_task(self._news_update_loop())
+        logger.info(f"官方资讯自动更新检测已启动，检测间隔 {self._news_update_interval_seconds() // 60} 分钟")
+
+    async def _news_update_loop(self) -> None:
+        try:
+            await asyncio.sleep(min(30, self._news_update_interval_seconds()))
+            while True:
+                try:
+                    if self._news_notify_enabled():
+                        await self._check_news_update()
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    logger.error(f"官方资讯自动更新检测异常: {exc}", exc_info=True)
+                await asyncio.sleep(self._news_update_interval_seconds())
+        except asyncio.CancelledError:
+            logger.info("官方资讯自动更新检测任务已停止")
+            raise
+
     @staticmethod
     def _news_result(item: Dict[str, Any], force_text: bool = False) -> MessageEventResult:
         article_url = str(item.get("article_url") or item.get("link") or "")

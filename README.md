@@ -31,7 +31,7 @@ WebUI 按七个分组显示配置。旧版平铺配置键不再读取，升级�
 | `http`          | `max_retries=2`、`retry_backoff_seconds=0.25`、`max_response_mb=8`        | 网络错误、429、5xx 的重试和响应大小限制（MB）                                                                   |
 | `display`       | `query_show_avatar_enable=true`、`dlc_list_image=false`、`log_level=INFO` | 玩家头像、其他第三方平台 DLC 图片和日志级别                                                                     |
 | `translation`   | `enable=true`、`cache_enable=false`                                       | 接口翻译和进程内翻译缓存                                                                                        |
-| `news_notify`   | `enable=false`、`notify_first_run=false`                                  | 双平台官方资讯检测；检测间隔、接收群和发送间隔沿用 `update_notify`，海报发布后才推送                            |
+| `news_notify`   | `enable=false`、`interval_minutes=360`、`notify_first_run=false`          | 双平台官方资讯检测；独立检测间隔默认 6 小时，接收群和发送间隔沿用 `update_notify`，海报发布后才推送          |
 | `update_notify` | `enable=false`、`interval_minutes=30`、`include_groups=[]`                | 自动更新检测、检测间隔；接收通知的群可通过“显示会话”多选                                                        |
 | `update_notify` | `notify_first_run=false`、`send_delay_seconds=2`                          | 首次检测推送开关和群推送间隔                                                                                    |
 
@@ -99,8 +99,9 @@ BAIDU_TRANSLATE_KEY=可选的百度翻译密钥
 | `tmp_api`       | `base_url`                                                   | Go API 地址，客户端自动补全 `/api/v1`                                     |
 | `tmp_api`       | `auth_header` / `auth_value`                                 | 启用鉴权时分别填写 `X-API-Key` 和 `API_KEY`，不需要时留空                 |
 | `news_notify`   | `enable`                                                     | 是否自动检测 SCS 与 TruckersMP 新资讯                                     |
+| `news_notify`   | `interval_minutes`                                           | 资讯独立检测间隔，默认 `360` 分钟，最短 `30` 分钟                         |
 | `news_notify`   | `notify_first_run`                                           | 建议保持 `false`，首次只记录基线，不推送历史文章；测试时可临时设为 `true` |
-| `update_notify` | `interval_minutes` / `include_groups` / `send_delay_seconds` | 资讯检测复用这些检测间隔、接收群和发送间隔设置                            |
+| `update_notify` | `include_groups` / `send_delay_seconds`                      | 资讯通知复用接收群和发送间隔；版本检测间隔由本分组独立设置                |
 
 插件的 `translation.enable` 用于位置名称翻译，不是资讯中文文章的开关；资讯翻译由上述 Go API 与 Astro_Momo 流程完成。直接输入 `资讯 SCS` / `资讯 TMP` 时所有协议均发送海报和链接，QQ 官方按钮回调只发送链接。
 
@@ -169,7 +170,7 @@ DLC 查询结果使用标准 Markdown 表格。OneBot 和 QQ 官方机器人的�
 - 默认数据目录仍为 AstrBot `StarTools.get_data_dir('astrbot_plugin_tmp_bot')`。
 - `tmp_bindings.json` 的旧字符串值和对象值均可读取；新绑定按 `平台:用户ID` 保存，QQ 官方 OpenID 原样保留。
 - 第一次修改绑定或更新状态前创建 `.bak` 备份，写入采用临时文件、fsync 和原子替换。
-- `tmp_plugin_update_state.json` 保留现有群组、版本与资讯基线、通知去重和失败重试状态；首次启用资讯检测默认只记录基线，不推送历史文章。
+- `tmp_plugin_update_state.json` 保留现有群组、版本与资讯基线、按群记录的版本发送结果、通知去重和失败重试状态；首次启用资讯检测默认只记录基线，不推送历史文章。
 - 自动资讯由 API 整理，Astro_Momo 定时写入文章并在构建时生成 `/share/<slug>.png`；插件确认海报可访问后才主动推送，避免发出未发布链接。
 
 升级前仍建议手工备份整个插件数据目录。真实部署后必须验证接口响应、地图 manifest/metadata/瓦片、插件加载卸载，以及目标聊天平台的实际消息链路。

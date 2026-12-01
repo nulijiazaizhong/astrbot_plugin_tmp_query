@@ -150,13 +150,20 @@
   "news_notify": {
     "type": "object",
     "description": "官方资讯更新通知",
-    "hint": "定时检测 SCS Software、TruckersMP 新资讯，推送 Astro_Momo 分享海报和文章链接。检测间隔、接收群和发送间隔沿用“联机插件更新通知”的设置。",
+    "hint": "定时检测 SCS Software、TruckersMP 新资讯，推送 Astro_Momo 分享海报和文章链接。检测间隔独立设置，接收群和发送间隔沿用“联机插件更新通知”的设置。",
     "items": {
       "enable": {
         "type": "bool",
         "default": false,
         "description": "启用官方资讯检测",
-        "hint": "开启后按联机插件更新检测的间隔检查新资讯；文章和海报发布到 Astro_Momo 后才推送。"
+        "hint": "开启后按本分组独立的检测间隔检查新资讯；文章和海报发布到 Astro_Momo 后才推送。"
+      },
+      "interval_minutes": {
+        "type": "int",
+        "default": 360,
+        "description": "资讯检测间隔（分钟）",
+        "hint": "独立于联机插件版本检测，默认每 360 分钟（6 小时）检查一次，最短 30 分钟。",
+        "slider": {"min": 30, "max": 10080, "step": 30}
       },
       "notify_first_run": {
         "type": "bool",

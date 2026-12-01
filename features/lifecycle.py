@@ -81,6 +81,7 @@ class LifecycleMixin:
         self._tmp_update_state: Dict[str, Any] = {}
         self._tmp_update_groups: Dict[str, Dict[str, str]] = {}
         self._tmp_update_task: Optional[asyncio.Task] = None
+        self._news_update_task: Optional[asyncio.Task] = None
         self._tmp_update_check_lock = asyncio.Lock()
         self._news_update_check_lock = asyncio.Lock()
         self.binding_repository = BindingRepository(self.bind_file, self.log)
@@ -132,18 +133,21 @@ class LifecycleMixin:
         self.log.info(f"接口: {self.settings.tmp_api.base_url}; 地图资源: {self.settings.map.base_url}")
         self._load_tmp_update_state()
         self._start_tmp_update_task()
+        self._start_news_update_task()
 
     async def terminate(self):
         """插件卸载时的清理工作：停止后台任务、保存状态并关闭HTTP会话。"""
-        update_task = self._tmp_update_task
+        update_tasks = (self._tmp_update_task, self._news_update_task)
         self._tmp_update_task = None
+        self._news_update_task = None
         try:
-            if update_task is not None:
-                update_task.cancel()
-                try:
-                    await update_task
-                except asyncio.CancelledError:
-                    pass
+            for update_task in update_tasks:
+                if update_task is not None:
+                    update_task.cancel()
+                    try:
+                        await update_task
+                    except asyncio.CancelledError:
+                        pass
             if self._tmp_update_state or self._tmp_update_groups:
                 self._save_tmp_update_state()
         finally:
