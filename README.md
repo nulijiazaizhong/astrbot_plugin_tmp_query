@@ -88,7 +88,7 @@ BAIDU_TRANSLATE_KEY=可选的百度翻译密钥
 
 同时确认：
 
-- Actions 允许 **Read and write**，然后手动运行一次 **Sync official news**；之后每 15 分钟、`main` 有新提交或收到 API 的 `official-news-updated` 事件时自动检查。
+- Actions 允许 **Read and write**，然后手动运行一次 **Sync official news**；之后每小时第 5 分钟、`main` 有新提交或收到 API 的 `official-news-updated` 事件时自动检查。新事件会取消过期的排队任务，避免同步被长期阻塞。
 - EO 构建命令为 `pnpm install --frozen-lockfile && pnpm build`，发布目录为 `dist`，Node.js 使用 24。
 - `src/assets/fonts/` 已包含完整 Noto CJK 字体，无需在 EO 安装系统中文字体。
 - 文章可通过 `https://blog.example.com/blog/<slug>/` 访问，海报可通过 `https://blog.example.com/share/<slug>.png` 访问。自动通知只有在海报可访问后才会发送，否则会保留到下一轮重试。
