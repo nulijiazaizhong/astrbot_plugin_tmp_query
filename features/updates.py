@@ -82,6 +82,24 @@ class UpdateMixin:
         group_id = str(info.get("group_id") or (parts[2] if len(parts) == 3 else ""))
         return f"{platform_id}:GroupMessage:{group_id}"
 
+    async def _send_tmp_update_message(
+        self,
+        origin: str,
+        info: Dict[str, str],
+        message: MessageEventResult,
+    ) -> bool:
+        target = self._tmp_update_group_key(origin, info)
+        platform_id, _, group_id = target.split(":", 2)
+        get_platform = getattr(self.context, "get_platform_inst", None)
+        platform = get_platform(platform_id) if callable(get_platform) else None
+        if platform is not None and platform.meta().name == "qq_official":
+            scenes = getattr(platform, "_session_scene", {})
+            remember_scene = getattr(platform, "remember_session_scene", None)
+            # 重启会清空 QQ 官方内存缓存；旧版没有该接口时保持原发送逻辑。
+            if not scenes.get(group_id) and callable(remember_scene):
+                remember_scene(group_id, "group")
+        return await self.context.send_message(target, message)
+
     @staticmethod
     def _tmp_version_key(snapshot: Optional[Dict[str, Any]]) -> Tuple[str, str, str]:
         if not isinstance(snapshot, dict):
@@ -469,8 +487,9 @@ class UpdateMixin:
             label = info.get("name") or info.get("group_id") or origin
             try:
                 ok = await asyncio.wait_for(
-                    self.context.send_message(
+                    self._send_tmp_update_message(
                         origin,
+                        info,
                         MessageEventResult().message(message),
                     ),
                     timeout=30,

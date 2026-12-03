@@ -231,7 +231,7 @@ class NewsMixin:
                 label = info.get("name") or info.get("group_id") or origin
                 try:
                     ok = await asyncio.wait_for(
-                        self.context.send_message(origin, self._news_result(item)), timeout=30
+                        self._send_tmp_update_message(origin, info, self._news_result(item)), timeout=30
                     )
                     if ok is False:
                         raise RuntimeError("未找到匹配的平台适配器")
