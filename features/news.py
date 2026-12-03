@@ -5,6 +5,7 @@ import time
 from dataclasses import asdict
 from typing import Any, Dict
 
+from ..clients.sink import SinkClient
 from ..core.exceptions import HttpStatusError
 from ..models.tmp import News
 from .astrbot_compat import ActionRow, AstrMessageEvent, Button, Image, MessageEventResult, Plain, logger
@@ -24,6 +25,41 @@ class NewsMixin:
 
     def _news_notify_first_run(self) -> bool:
         return self._as_config_bool(self._cfg_value("news_notify", "notify_first_run", False), False)
+
+    def _short_link_enabled(self) -> bool:
+        return self._as_config_bool(self._cfg_value("short_link", "enable", False), False)
+
+    def _short_link_settings(self) -> tuple[str, str] | None:
+        base_url = self._cfg_str("short_link", "base_url", "").strip().rstrip("/")
+        token = self._cfg_str("short_link", "token", "").strip()
+        if not base_url or not token:
+            return None
+        if not is_safe_http_url(base_url, allow_local_http=True):
+            logger.warning("资讯短链 Sink 地址无效，已回退原链接")
+            return None
+        return base_url, token
+
+    async def _shorten_url(self, url: str) -> str:
+        if not url or not self._short_link_enabled() or not is_safe_http_url(url):
+            return url
+        settings = self._short_link_settings()
+        if settings is None:
+            return url
+        base_url, token = settings
+        cache_key = (base_url, url)
+        cached = self._short_link_cache.get(cache_key)
+        if isinstance(cached, str) and cached:
+            return cached
+        try:
+            short = await SinkClient(self.http_client, base_url, token).shorten(url)
+        except Exception as exc:
+            logger.warning(f"资讯短链生成失败，回退原链接: {type(exc).__name__}: {exc}")
+            return url
+        if not is_safe_http_url(short, allow_local_http=True):
+            logger.warning("资讯短链返回地址无效，回退原链接")
+            return url
+        self._short_link_cache[cache_key] = short
+        return short
 
     def _news_update_interval_seconds(self) -> int:
         try:
@@ -57,9 +93,8 @@ class NewsMixin:
             logger.info("官方资讯自动更新检测任务已停止")
             raise
 
-    @staticmethod
-    def _news_result(item: Dict[str, Any], force_text: bool = False) -> MessageEventResult:
-        article_url = str(item.get("article_url") or item.get("link") or "")
+    async def _news_result(self, item: Dict[str, Any], force_text: bool = False) -> MessageEventResult:
+        article_url = await self._shorten_url(str(item.get("article_url") or item.get("link") or ""))
         if force_text:
             return MessageEventResult().message(article_url).use_t2i(False)
         image_url = str(item.get("share_url") or "")
@@ -138,7 +173,7 @@ class NewsMixin:
             yield event.plain_result("暂时未获取到资讯，请稍后重试。")
             return
         for item in items:
-            yield self._news_result(self._news_dict(item), force_text=force_text)
+            yield await self._news_result(self._news_dict(item), force_text=force_text)
 
     async def _check_news_update(self) -> None:
         async with self._news_update_check_lock:
@@ -231,7 +266,7 @@ class NewsMixin:
                 label = info.get("name") or info.get("group_id") or origin
                 try:
                     ok = await asyncio.wait_for(
-                        self._send_tmp_update_message(origin, info, self._news_result(item)), timeout=30
+                        self._send_tmp_update_message(origin, info, await self._news_result(item)), timeout=30
                     )
                     if ok is False:
                         raise RuntimeError("未找到匹配的平台适配器")

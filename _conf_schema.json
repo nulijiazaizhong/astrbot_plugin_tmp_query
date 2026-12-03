@@ -173,6 +173,32 @@
       }
     }
   },
+  "short_link": {
+    "type": "object",
+    "description": "资讯短链",
+    "hint": "启用后资讯推送与查询中的文章长链接改用 Sink 短链；Sink 地址和令牌由部署方填写，插件不内置任何短链服务地址。",
+    "items": {
+      "enable": {
+        "type": "bool",
+        "default": false,
+        "description": "启用资讯短链",
+        "hint": "开启后发送资讯时通过 Sink API 将文章长链接替换为短链；生成失败时回退原链接，不影响推送。"
+      },
+      "base_url": {
+        "type": "string",
+        "default": "",
+        "description": "Sink 服务地址",
+        "hint": "Sink 站点根地址，例如 https://sink.example.com，不含 /api 路径。留空时即使开启也不生成短链。"
+      },
+      "token": {
+        "type": "string",
+        "default": "",
+        "description": "Sink 站点令牌",
+        "hint": "Sink 部署的 NUXT_SITE_TOKEN，以 Authorization: Bearer 调用 API；仅遮罩 WebUI 显示，不会加密配置文件。",
+        "secret": true
+      }
+    }
+  },
   "update_notify": {
     "type": "object",
     "description": "联机插件更新通知",

@@ -39,6 +39,7 @@ class LifecycleMixin:
         self.tmp_api = TMPAPIClient(self.http_client, self.settings.tmp_api)
         self.map_provider = MapProvider(self.http_client, self.settings.map)
         self._translate_cache: Dict[str, str] = {}
+        self._short_link_cache: Dict[tuple[str, str], str] = {}
         self._location_maps_loaded: bool = False
 
         self._load_location_maps()

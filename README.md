@@ -20,7 +20,7 @@ https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query
 
 ## 必要配置
 
-WebUI 按七个分组显示配置。旧版平铺配置键不再读取，升级后请按分组重新填写。
+WebUI 按八个分组显示配置。旧版平铺配置键不再读取，升级后请按分组重新填写。
 
 | 分组            | 配置项与默认值                                                            | 说明                                                                                                            |
 | --------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -32,6 +32,7 @@ WebUI 按七个分组显示配置。旧版平铺配置键不再读取，升级�
 | `display`       | `query_show_avatar_enable=true`、`dlc_list_image=false`、`log_level=INFO` | 玩家头像、其他第三方平台 DLC 图片和日志级别                                                                     |
 | `translation`   | `enable=true`、`cache_enable=false`                                       | 接口翻译和进程内翻译缓存                                                                                        |
 | `news_notify`   | `enable=false`、`interval_minutes=360`、`notify_first_run=false`          | 双平台官方资讯检测；独立检测间隔默认 6 小时，接收群和发送间隔沿用 `update_notify`，海报发布后才推送          |
+| `short_link`    | `enable=false`、`base_url=`（空）、`token=`（空）                          | 资讯文章长链接改用 Sink 短链；地址和令牌由部署方填写，插件不内置短链服务，生成失败回退原链接                |
 | `update_notify` | `enable=false`、`interval_minutes=30`、`include_groups=[]`                | 自动更新检测、检测间隔；接收通知的群可通过“显示会话”多选                                                        |
 | `update_notify` | `notify_first_run=false`、`send_delay_seconds=2`                          | 首次检测推送开关和群推送间隔                                                                                    |
 
@@ -104,6 +105,7 @@ BAIDU_TRANSLATE_KEY=可选的百度翻译密钥
 | `news_notify`   | `enable`                                                     | 是否自动检测 SCS 与 TruckersMP 新资讯                                     |
 | `news_notify`   | `interval_minutes`                                           | 资讯独立检测间隔，默认 `360` 分钟，最短 `30` 分钟                         |
 | `news_notify`   | `notify_first_run`                                           | 建议保持 `false`，首次只记录基线，不推送历史文章；测试时可临时设为 `true` |
+| `short_link`    | `enable` / `base_url` / `token`                              | 开启后资讯文章链接改用 Sink 短链；`base_url` 填 Sink 站点根地址，`token` 填 Sink 的 `NUXT_SITE_TOKEN` |
 | `update_notify` | `include_groups` / `send_delay_seconds`                      | 资讯通知复用接收群和发送间隔；版本检测间隔由本分组独立设置                |
 
 插件的 `translation.enable` 用于位置名称翻译，不是资讯中文文章的开关；资讯翻译由上述 Go API 与 Astro_Momo 流程完成。直接输入 `资讯 SCS` / `资讯 TMP` 时所有协议均发送海报和链接，QQ 官方按钮回调只发送链接。

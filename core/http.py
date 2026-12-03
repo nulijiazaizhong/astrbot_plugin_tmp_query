@@ -149,6 +149,7 @@ class HttpClient:
         params: Mapping[str, Any] | None = None,
         headers: Mapping[str, str] | None = None,
         max_bytes: int | None = None,
+        json_body: Any = None,
     ) -> HttpResponse:
         session = self._session
         if session is None or session.closed:
@@ -164,6 +165,7 @@ class HttpClient:
                     base_url.rstrip("/") + path,
                     params=params,
                     headers=headers,
+                    json=json_body,
                     allow_redirects=False,
                 ) as response:
                     body = await read_response_bytes(response, limit)
