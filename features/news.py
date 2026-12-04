@@ -82,6 +82,9 @@ class NewsMixin:
             await asyncio.sleep(min(30, self._news_update_interval_seconds()))
             while True:
                 try:
+                    if not self._is_notify_owner():
+                        logger.info("已有新插件实例接管官方资讯自动检测，本实例退出检测循环")
+                        return
                     if self._news_notify_enabled():
                         await self._check_news_update()
                 except asyncio.CancelledError:
@@ -177,6 +180,7 @@ class NewsMixin:
 
     async def _check_news_update(self) -> None:
         async with self._news_update_check_lock:
+            self._reload_tmp_update_state()
             try:
                 items = await self.tmp_api.news_list(limit=100)
             except HttpStatusError as exc:

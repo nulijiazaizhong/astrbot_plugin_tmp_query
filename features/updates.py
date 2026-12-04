@@ -177,6 +177,16 @@ class UpdateMixin:
                 f"{last.get('name')}（欧卡 {last.get('ets2') or '未知'} / 美卡 {last.get('ats') or '未知'}）"
             )
 
+    def _reload_tmp_update_state(self) -> None:
+        """检测前重新读取磁盘状态，避免多个插件实例共用状态文件时重复推送。"""
+        try:
+            with open(self._tmp_update_state_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception:
+            return
+        if isinstance(data, dict):
+            self._tmp_update_state = data
+
     def _save_tmp_update_state(self) -> None:
         try:
             self._tmp_update_state["schema"] = 1
@@ -360,6 +370,9 @@ class UpdateMixin:
             await asyncio.sleep(min(30, self._tmp_update_interval_seconds()))
             while True:
                 try:
+                    if not self._is_notify_owner():
+                        logger.info("已有新插件实例接管联机插件自动检测，本实例退出检测循环")
+                        return
                     if self._tmp_update_enabled():
                         await self._check_tmp_plugin_update()
                 except asyncio.CancelledError:
@@ -373,6 +386,7 @@ class UpdateMixin:
 
     async def _check_tmp_plugin_update(self) -> None:
         async with self._tmp_update_check_lock:
+            self._reload_tmp_update_state()
             await self._check_tmp_plugin_update_locked()
 
     async def _check_tmp_plugin_update_locked(self) -> None:

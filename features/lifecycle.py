@@ -83,6 +83,7 @@ class LifecycleMixin:
         self._tmp_update_groups: Dict[str, Dict[str, str]] = {}
         self._tmp_update_task: Optional[asyncio.Task] = None
         self._news_update_task: Optional[asyncio.Task] = None
+        self._notify_owner_token = f"{os.getpid()}-{id(self)}"
         self._tmp_update_check_lock = asyncio.Lock()
         self._news_update_check_lock = asyncio.Lock()
         self.binding_repository = BindingRepository(self.bind_file, self.log)
@@ -127,12 +128,29 @@ class LifecycleMixin:
             return "\n".join(str(item) for item in v)
         return str(v)
 
+    def _claim_notify_owner(self) -> None:
+        """登记本实例为自动检测的唯一持有者，被顶替的旧实例会在下一轮检测时退出循环。"""
+        try:
+            with open(self._tmp_update_state_file + ".owner", "w", encoding="utf-8") as f:
+                f.write(self._notify_owner_token)
+        except Exception as exc:
+            logger.warning(f"登记自动检测实例失败: {exc}")
+
+    def _is_notify_owner(self) -> bool:
+        """插件被重复实例化（如热重载未终止旧实例）时，只有最后登记的实例继续自动检测。"""
+        try:
+            with open(self._tmp_update_state_file + ".owner", "r", encoding="utf-8") as f:
+                return f.read().strip() == self._notify_owner_token
+        except Exception:
+            return True
+
     async def initialize(self):
         if self.session is not None and not self.session.closed:
             return
         self.session = await self.http_client.start()
         self.log.info(f"接口: {self.settings.tmp_api.base_url}; 地图资源: {self.settings.map.base_url}")
         self._load_tmp_update_state()
+        self._claim_notify_owner()
         self._start_tmp_update_task()
         self._start_news_update_task()
 
