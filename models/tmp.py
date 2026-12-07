@@ -83,7 +83,7 @@ class Server(ApiModel):
     police_car_enable: bool | None = None
     afk_enable: bool | None = None
     update_time: str | None = None
-    player_history: list[ServerPlayerHistory] = field(default_factory=list)
+    player_history: list[ServerPlayerHistory] | None = None
 
 
 @dataclass(frozen=True)

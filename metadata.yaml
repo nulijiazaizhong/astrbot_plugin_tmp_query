@@ -1,7 +1,7 @@
 name: astrbot_plugin_tmp_bot
 display_name: TMP查询
 description: 欧洲卡车模拟2 TMP查询机器人 - 支持玩家信息查询、位置查询、服务器状态查询、里程排行榜、地图DLC、足迹等功能
-version: v2.0.5
+version: v2.0.6
 main: main.py
 author: 晚安（Goodnight_An）
 homepage: https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query

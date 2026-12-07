@@ -12,7 +12,7 @@ PACKAGE = "astrbot_plugin_tmp_bot"
 
 setup(
     name="astrbot-plugin-tmp-bot",
-    version="2.0.5",
+    version="2.0.6",
     description="欧卡2TMP查询插件",
     author="BGYdook",
     author_email="",

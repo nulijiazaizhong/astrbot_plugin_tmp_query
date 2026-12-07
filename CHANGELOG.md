@@ -1,5 +1,9 @@
 ## 更新内容
 
+## 版本 v2.0.6
+
+- 修复实时定位在服务器信息接口返回 `playerHistory: null` 时因模型仅接受数组而报“期望 JSON 数组”的问题；兼容 Go API 的可空字段，恢复附近玩家查询与定位地图图片输出。
+
 ## 版本 v2.0.5
 
 - 新增 `short_link` 配置分组：启用后资讯推送与查询中的文章长链接通过 [Sink](https://github.com/miantiao-me/Sink) 自动生成短链（slug 由 Sink 生成，为纯数字或数字+字母组合）；先按原文 URL 查重复用，未命中再创建，生成失败回退原链接。Sink 地址和 `NUXT_SITE_TOKEN` 由部署方在 WebUI 填写，插件不内置短链服务地址。
