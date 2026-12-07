@@ -219,7 +219,7 @@ def command_text(event, text: str | None = None) -> str:
         text = getattr(event, "message_str", "") or ""
     text = text.strip()
     platform_name = getattr(event, "get_platform_name", None)
-    if callable(platform_name) and platform_name() == "qq_official":
+    if callable(platform_name) and platform_name() in {"qq_official", "qq_official_webhook"}:
         text = re.sub(r'^(?:<@!?[^<>\s]+>|<qqbot-at-user\s+id="[^"]+"\s*/>)\s*', "", text)
     return re.sub(r"^[/／]\s*", "", text).strip()
 

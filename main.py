@@ -23,7 +23,7 @@ from .features.violations import ViolationsMixin
 from .features.vtc import VtcMixin
 
 
-@register("tmp-bot", "BGYdook", "欧卡2TMP查询插件", "2.0.6", "https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query")
+@register("tmp-bot", "BGYdook", "欧卡2TMP查询插件", "2.0.7", "https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query")
 class TmpBotPlugin(
     LifecycleMixin,
     AvatarMixin,
@@ -219,7 +219,7 @@ class TmpBotPlugin(
 
     @filter.command("服务器 路况")
     async def cmd_server_traffic(self, event: AstrMessageEvent, server: str | None = None):
-        """查询服务器热门地点路况；当前接口尚未提供该数据。"""
+        """查询服务器热门地点路况。"""
         async for result in self._run_command_once(event, self.tmptraffic(event)):
             yield result
 

@@ -31,6 +31,7 @@ from ..models.tmp import (
     Server,
     ServerTime,
     TmpVersion,
+    TrafficArea,
     TruckyOnlineStatus,
     Vtc,
     VtcMember,
@@ -138,6 +139,9 @@ class TMPAPIClient:
 
     async def server_time(self) -> ServerTime:
         return ServerTime.from_dict(await self._get("/server/time"))
+
+    async def traffic(self, game: str, server: str) -> list[TrafficArea]:
+        return parse_models(TrafficArea, await self._get("/traffic", {"game": game, "server": server}))
 
     async def vtc_info(self, vtc_id: int) -> Vtc:
         self._positive_id(vtc_id, "vtcId")

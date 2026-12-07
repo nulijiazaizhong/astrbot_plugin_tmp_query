@@ -39,7 +39,7 @@ class DispatcherMixin:
         (re.compile(r"资讯(?:\s+(?:scs|scs software|truckersmp|tmp|全部|all))?"), "tmpnews"),
         (re.compile(r"活动\s*\d+"), "tmpevent_detail"),
         (re.compile(r"vtc\s*\d+"), "tmpvtc_info"),
-        (re.compile(r"服务器 路况(?:\s*\S+)?"), "tmptraffic"),
+        (re.compile(r"(?:服务器\s+)?路况(?:\s*\S+)?"), "tmptraffic"),
         (re.compile(r"服务器\s+(?:ets2|ats|欧卡|美卡)"), "tmpserver"),
     )
     _MENTION_COMMANDS = {

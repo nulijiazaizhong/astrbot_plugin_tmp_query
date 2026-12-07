@@ -139,7 +139,7 @@ class ServersMixin:
                         ),
                     ],
                     action_timeout=300,
-                    fallback_text="当前平台不支持按钮，请发送 服务器 路况 s1 或 服务器 时间。",
+                    fallback_text="当前平台不支持按钮，请发送 路况 [s1/s2/p/a] 或 服务器 时间。",
                 ),
             ]
             result = MessageEventResult()

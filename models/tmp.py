@@ -197,6 +197,20 @@ class Dlc(ApiModel):
 
 
 @dataclass(frozen=True)
+class TrafficLocation(ApiModel):
+    name: str
+    country: str | None = None
+    players: int = 0
+    new_severity: str | None = None
+
+
+@dataclass(frozen=True)
+class TrafficArea(ApiModel):
+    country: str
+    locations: list[TrafficLocation] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
 class ServerTime(ApiModel):
     game_time: str
 
