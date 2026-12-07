@@ -132,7 +132,7 @@ class TruckyOnlineStatus(ApiModel):
     time: int | None = None
     server: int | None = None
     server_details: dict[str, Any] = field(default_factory=dict)
-    location: dict[str, Any] = field(default_factory=dict)
+    location: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
