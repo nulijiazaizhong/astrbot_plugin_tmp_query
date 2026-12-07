@@ -11,6 +11,7 @@
 - 独立部署的 [ETS2-TruckersMP-API](https://github.com/nulijiazaizhong/ETS2-TruckersMP-API)
 - 独立部署的 [ETS2-map-toolkit](https://github.com/nulijiazaizhong/ETS2-map-toolkit)
 - 使用图片输出时需要 AstrBot 可用的 HTML 渲染环境；大量使用时建议自渲染服务
+- 可选：独立部署的 [Astro_Momo](https://github.com/nulijiazaizhong/Astro_Momo)，该项目影响插件自动推送 SCS/TruckersMP 资讯
 
 在 AstrBot 插件市场搜索 `TMP查询`，或通过仓库地址安装：
 
@@ -24,15 +25,15 @@ WebUI 按八个分组显示配置。旧版平铺配置键不再读取，升级�
 
 | 分组            | 配置项与默认值                                                            | 说明                                                                                                            |
 | --------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `tmp_api`       | `base_url=http://127.0.0.1:9100`、`concurrency=6`                         | Go 版接口地址和并发限制；客户端自动使用 `/api/v1`                                                               |
+| `tmp_api`       | `base_url=http://127.0.0.1:9100`、`concurrency=6`                         | 接口地址和并发限制；客户端自动使用 `/api/v1`                                                                    |
 | `tmp_api`       | `auth_header` / `auth_value`（空）                                        | 部署方启用认证时成对设置；认证值在 WebUI 中以密码框显示                                                         |
 | `map`           | `base_url=http://127.0.0.1:8080`、`default_version=1.62`                  | toolkit 服务根地址和默认地图版本                                                                                |
 | `map`           | `games=[]`、`sources=[]`                                                  | 可用游戏和地图 source 均通过 WebUI 多选下拉框选择，默认空；未选择时运行时回退到全部可用项，不会因空配置加载失败 |
 | `http`          | `max_retries=2`、`retry_backoff_seconds=0.25`、`max_response_mb=8`        | 网络错误、429、5xx 的重试和响应大小限制（MB）                                                                   |
 | `display`       | `query_show_avatar_enable=true`、`dlc_list_image=false`、`log_level=INFO` | 玩家头像、其他第三方平台 DLC 图片和日志级别                                                                     |
 | `translation`   | `enable=true`、`cache_enable=false`                                       | 接口翻译和进程内翻译缓存                                                                                        |
-| `news_notify`   | `enable=false`、`interval_minutes=360`、`notify_first_run=false`          | 双平台官方资讯检测；独立检测间隔默认 6 小时，接收群和发送间隔沿用 `update_notify`，海报发布后才推送          |
-| `short_link`    | `enable=false`、`base_url=`（空）、`token=`（空）                          | 资讯文章长链接改用 Sink 短链；地址和令牌由部署方填写，插件不内置短链服务，生成失败回退原链接                |
+| `news_notify`   | `enable=false`、`interval_minutes=360`、`notify_first_run=false`          | 双平台官方资讯检测；独立检测间隔默认 6 小时，接收群和发送间隔沿用 `update_notify`，海报发布后才推送             |
+| `short_link`    | `enable=false`、`base_url=`（空）、`token=`（空）                         | 资讯文章长链接改用 Sink 短链；地址和令牌由部署方填写，插件不内置短链服务，生成失败回退原链接                    |
 | `update_notify` | `enable=false`、`interval_minutes=30`、`include_groups=[]`                | 自动更新检测、检测间隔；接收通知的群可通过“显示会话”多选                                                        |
 | `update_notify` | `notify_first_run=false`、`send_delay_seconds=2`                          | 首次检测推送开关和群推送间隔                                                                                    |
 
@@ -55,11 +56,11 @@ WebUI 按八个分组显示配置。旧版平铺配置键不再读取，升级�
 资讯命令不是仅调用插件自身的静态数据，而是依赖以下组件按顺序工作：
 
 1. [ETS2-TruckersMP-API](https://github.com/nulijiazaizhong/ETS2-TruckersMP-API) 提供 `/api/v1/news/list` 资讯接口和 `/api/v1/other/translation` 翻译接口。
-2. Go API 的 **Index-Translate**（Compose 默认启动）或可选的百度翻译，将英文标题、摘要和正文翻译成中文。
+2. API 的 **Index-Translate**（Compose 默认启动）或可选的百度翻译，将英文标题、摘要和正文翻译成中文。
 3. [Astro_Momo](https://github.com/nulijiazaizhong/Astro_Momo) 的 `Sync official news` 工作流定时编写中文文章，并提交到仓库触发 EO 构建。
 4. EO 执行完整 `pnpm build`，生成文章页面和 `/share/<slug>.png` 中文海报。插件返回的 `articleUrl`、`shareUrl` 都以实际博客域名 `/blog/`、`/share/` 为路径。
 
-### Go API 配置
+### API 配置
 
 在 API 的 `.env` 或运行环境中设置：
 
@@ -82,10 +83,10 @@ BAIDU_TRANSLATE_KEY=可选的百度翻译密钥
 
 在 `Astro_Momo` 仓库的 **Settings → Secrets and variables → Actions** 中配置：
 
-| 类型           | 名称               | 用途                                                                           |
-| -------------- | ------------------ | ------------------------------------------------------------------------------ |
-| Variable       | `TMP_API_BASE_URL` | Go API 的公开地址，例如 `https://mp-api.example.com`；可包含或不包含 `/api/v1` |
-| Secret（可选） | `TMP_API_KEY`      | API 开启 `API_KEY` 鉴权时填写同一个密钥                                        |
+| 类型           | 名称               | 用途                                                                        |
+| -------------- | ------------------ | --------------------------------------------------------------------------- |
+| Variable       | `TMP_API_BASE_URL` | API 的公开地址，例如 `https://mp-api.example.com`；可包含或不包含 `/api/v1` |
+| Secret（可选） | `TMP_API_KEY`      | API 开启 `API_KEY` 鉴权时填写同一个密钥                                     |
 
 同时确认：
 
@@ -98,17 +99,17 @@ BAIDU_TRANSLATE_KEY=可选的百度翻译密钥
 
 在插件 WebUI 中设置：
 
-| 分组            | 配置                                                         | 说明                                                                      |
-| --------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| `tmp_api`       | `base_url`                                                   | Go API 地址，客户端自动补全 `/api/v1`                                     |
-| `tmp_api`       | `auth_header` / `auth_value`                                 | 启用鉴权时分别填写 `X-API-Key` 和 `API_KEY`，不需要时留空                 |
-| `news_notify`   | `enable`                                                     | 是否自动检测 SCS 与 TruckersMP 新资讯                                     |
-| `news_notify`   | `interval_minutes`                                           | 资讯独立检测间隔，默认 `360` 分钟，最短 `30` 分钟                         |
-| `news_notify`   | `notify_first_run`                                           | 建议保持 `false`，首次只记录基线，不推送历史文章；测试时可临时设为 `true` |
-| `short_link`    | `enable` / `base_url` / `token`                              | 开启后资讯文章链接改用 Sink 短链；`base_url` 填 Sink 站点根地址，`token` 填 Sink 的 `NUXT_SITE_TOKEN` |
-| `update_notify` | `include_groups` / `send_delay_seconds`                      | 资讯通知复用接收群和发送间隔；版本检测间隔由本分组独立设置                |
+| 分组            | 配置                                    | 说明                                                                                                  |
+| --------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `tmp_api`       | `base_url`                              | API 地址，客户端自动补全 `/api/v1`                                                                    |
+| `tmp_api`       | `auth_header` / `auth_value`            | 启用鉴权时分别填写 `X-API-Key` 和 `API_KEY`，不需要时留空                                             |
+| `news_notify`   | `enable`                                | 是否自动检测 SCS 与 TruckersMP 新资讯                                                                 |
+| `news_notify`   | `interval_minutes`                      | 资讯独立检测间隔，默认 `360` 分钟，最短 `30` 分钟                                                     |
+| `news_notify`   | `notify_first_run`                      | 建议保持 `false`，首次只记录基线，不推送历史文章；测试时可临时设为 `true`                             |
+| `short_link`    | `enable` / `base_url` / `token`         | 开启后资讯文章链接改用 Sink 短链；`base_url` 填 Sink 站点根地址，`token` 填 Sink 的 `NUXT_SITE_TOKEN` |
+| `update_notify` | `include_groups` / `send_delay_seconds` | 资讯通知复用接收群和发送间隔；版本检测间隔由本分组独立设置                                            |
 
-插件的 `translation.enable` 用于位置名称翻译，不是资讯中文文章的开关；资讯翻译由上述 Go API 与 Astro_Momo 流程完成。直接输入 `资讯 SCS` / `资讯 TMP` 时所有协议均发送海报和链接，QQ 官方按钮回调只发送链接。
+插件的 `translation.enable` 用于位置名称翻译，不是资讯中文文章的开关；资讯翻译由上述 API 与 Astro_Momo 流程完成。直接输入 `资讯 SCS` / `资讯 TMP` 时所有协议均发送海报和链接，QQ 官方按钮回调只发送链接。
 
 ## 命令
 
@@ -124,7 +125,7 @@ BAIDU_TRANSLATE_KEY=可选的百度翻译密钥
 | `总里程排行` / `今日里程排行`    | Top 10 及绑定用户个人名次                                                |
 | `足迹` / `足迹 s1`               | 北京时间当天轨迹；支持 s1、s2、a、p、多服务器合并                        |
 | `查违规 123`                     | 保留命令；完整封禁列表接口缺失，玩家查询仍显示当前摘要                   |
-| `活动 38603`                     | 按活动 ID 查询活动详情，使用 Go 版 `/events/{id}`                        |
+| `活动 38603`                     | 按活动 ID 查询活动详情，使用 `/events/{id}`                              |
 | `VTC 67596`                      | 显示 接口 已有车队资料，缺失字段会注明                                   |
 | `插件版本`                       | TMP 版本、ETS2/ATS 支持版本、当前欧卡版本和当前美卡版本                  |
 | `资讯` / `资讯 SCS` / `资讯 TMP` | 根命令显示 SCS/TMP 按钮；分别查询 SCS Software、TruckersMP 最新资讯      |
@@ -140,23 +141,23 @@ BAIDU_TRANSLATE_KEY=可选的百度翻译密钥
 | `服务器 ETS2` / `服务器 欧卡` | 查询欧卡服务器状态、人数、队列和特性                  |
 | `服务器 ATS` / `服务器 美卡`  | 查询美卡服务器状态、人数、队列和特性                  |
 | `服务器 路况 s1`              | 保留命令；接口 尚无热门路况接口                       |
-| `服务器 时间`                 | 使用 Go 版 `/server/time` 查询游戏内时间              |
+| `服务器 时间`                 | 使用 `/server/time` 查询游戏内时间                    |
 
 OneBot 的 `服务器 ETS2`、`服务器 ATS` 默认使用深色 T2I 表格图片，渲染失败时回退为 Markdown 文本并显式禁用全局 T2I；QQ 官方普通服务器命令也可输出深色表格图片，但按钮回调固定使用 Markdown 纯文本，其他第三方平台的显式查询同样支持图片。
 
 ### DLC 命令
 
-| 命令                    | 功能                                                                 |
-| ----------------------- | -------------------------------------------------------------------- |
-| `DLC 帮助`              | 显示 Go 版 0–6 分类和查询按钮；显式 `use_t2i(False)`，不生成帮助图片 |
-| `DLC 全部` / `DLC 列表` | 查询全部 DLC（不传 type）；`列表` 是 `全部` 的官方别名               |
-| `DLC 地图`              | 查询地图 DLC（type=1）                                               |
-| `DLC 玩法`              | 查询玩法 DLC（type=0）                                               |
-| `DLC 货物`              | 查询货物 DLC（type=2）                                               |
-| `DLC 挂车`              | 查询挂车 DLC（type=3）                                               |
-| `DLC 改装/内饰`         | 查询改装和内饰 DLC（type=4）                                         |
-| `DLC 涂装`              | 查询涂装 DLC（type=5）                                               |
-| `DLC 免费`              | 查询免费 DLC（type=6）                                               |
+| 命令                    | 功能                                                           |
+| ----------------------- | -------------------------------------------------------------- |
+| `DLC 帮助`              | 显示 0–6 分类和查询按钮；显式 `use_t2i(False)`，不生成帮助图片 |
+| `DLC 全部` / `DLC 列表` | 查询全部 DLC（不传 type）；`列表` 是 `全部` 的官方别名         |
+| `DLC 地图`              | 查询地图 DLC（type=1）                                         |
+| `DLC 玩法`              | 查询玩法 DLC（type=0）                                         |
+| `DLC 货物`              | 查询货物 DLC（type=2）                                         |
+| `DLC 挂车`              | 查询挂车 DLC（type=3）                                         |
+| `DLC 改装/内饰`         | 查询改装和内饰 DLC（type=4）                                   |
+| `DLC 涂装`              | 查询涂装 DLC（type=5）                                         |
+| `DLC 免费`              | 查询免费 DLC（type=6）                                         |
 
 DLC 查询结果使用标准 Markdown 表格。OneBot 和 QQ 官方机器人的普通 DLC 命令默认使用重构前的 760px 深色卡片图片（封面、简介和价格），渲染失败时回退为普通文本并显式禁用全局 T2I；QQ 官方按钮回调始终使用 Markdown 纯文本，不输出图片。其他第三方平台可按 `display.dlc_list_image` 配置使用相同的卡片图片。旧命令 `DLC列表`、`美卡服务器`、`路况`、`服务器时间` 已分别迁移到上述指令组，不再单独注册。
 
