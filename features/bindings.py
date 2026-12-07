@@ -4,7 +4,7 @@ import re
 from typing import Any
 
 from ..core.exceptions import PlayerNotFoundError, PluginError, UnsupportedFeatureError
-from .astrbot_compat import AstrMessageEvent
+from .astrbot_compat import AstrMessageEvent, MessageEventResult
 from .shared import command_text
 
 
@@ -46,7 +46,7 @@ class BindingMixin:
             return
         match = re.fullmatch(r"绑定\s*([0-9]+)", command_text(event))
         if not match:
-            yield event.plain_result("请输入正确的玩家编号，格式：绑定 [TMP ID] 或 绑定 [Steam ID]")
+            yield MessageEventResult().message("请输入正确的玩家编号，格式：绑定 [TMP ID] 或 绑定 [Steam ID]").use_t2i(False)
             return
         try:
             tmp_id = await self.player_service.resolve_tmp_id(match.group(1))

@@ -200,7 +200,7 @@ class PlayerMixin:
                 key = f"{self._binding_key(event).split(':', 1)[0]}:{target}" if target else ""
                 tmp_id = self._get_bound_tmp_id(key)
             if not tmp_id:
-                yield event.plain_result("请输入正确的玩家编号 TMP ID")
+                yield MessageEventResult().message("请输入正确的玩家编号 TMP ID").use_t2i(False)
                 return
             result = await self.player_service.query(tmp_id)
         except (UnsupportedFeatureError, PlayerNotFoundError, PluginError, ValueError) as exc:

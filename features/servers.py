@@ -98,48 +98,50 @@ class ServersMixin:
                 "服务器 帮助：显示查询按钮\n"
                 "服务器 ETS2：查询欧卡服务器\n"
                 "服务器 ATS：查询美卡服务器\n"
-                "服务器 路况 [s1/s2/p/a]：查询热门地点路况\n"
+                "服务器 路况 [e/a] [服务器]：查询热门地点路况\n"
+                "游戏：e=ETS2（欧卡），a=ATS（美卡）；例如 路况 e s1\n"
                 "服务器 时间：查询游戏内时间"
             )
             if not supports_button_callbacks(event):
                 yield MessageEventResult().message(help_text).use_t2i(False)
                 return
+
+            def make_button(button_id: str, label: str) -> Button:
+                return Button(
+                    id=button_id,
+                    label=label,
+                    action=Button.CallbackAction(data={}),
+                    style=Button.Style.PRIMARY,
+                )
+
             buttons = [
                 ActionRow(
                     buttons=[
-                        Button(
-                            id="tmp-bot:server_ets2",
-                            label="ETS2",
-                            action=Button.CallbackAction(data={}),
-                            style=Button.Style.PRIMARY,
-                        ),
-                        Button(
-                            id="tmp-bot:server_ats",
-                            label="ATS",
-                            action=Button.CallbackAction(data={}),
-                            style=Button.Style.PRIMARY,
-                        ),
+                        make_button("tmp-bot:server_ets2", "服务器 ETS2"),
+                        make_button("tmp-bot:server_ats", "服务器 ATS"),
+                        make_button("tmp-bot:server_time", "游戏时间"),
                     ],
                     action_timeout=300,
-                    fallback_text="当前平台不支持按钮，请发送 服务器 ETS2 或 服务器 ATS。",
+                    fallback_text="当前平台不支持按钮，请发送 服务器 ETS2、服务器 ATS 或 服务器 时间。",
                 ),
                 ActionRow(
                     buttons=[
-                        Button(
-                            id="tmp-bot:server_traffic",
-                            label="路况 s1",
-                            action=Button.CallbackAction(data={}),
-                            style=Button.Style.PRIMARY,
-                        ),
-                        Button(
-                            id="tmp-bot:server_time",
-                            label="游戏时间",
-                            action=Button.CallbackAction(data={}),
-                            style=Button.Style.PRIMARY,
-                        ),
+                        make_button("tmp-bot:server_traffic", "路况 e s1"),
+                        make_button("tmp-bot:server_traffic_e_s2", "路况 e s2"),
+                        make_button("tmp-bot:server_traffic_e_p", "路况 e p"),
+                        make_button("tmp-bot:server_traffic_e_a", "路况 e a"),
                     ],
                     action_timeout=300,
-                    fallback_text="当前平台不支持按钮，请发送 路况 [s1/s2/p/a] 或 服务器 时间。",
+                    fallback_text="欧卡路况：路况 e s1、路况 e s2、路况 e p、路况 e a。",
+                ),
+                ActionRow(
+                    buttons=[
+                        make_button("tmp-bot:server_traffic_a_s1", "路况 a s1"),
+                        make_button("tmp-bot:server_traffic_a_s2", "路况 a s2"),
+                        make_button("tmp-bot:server_traffic_a_a", "路况 a a"),
+                    ],
+                    action_timeout=300,
+                    fallback_text="美卡路况：路况 a s1、路况 a s2、路况 a a。",
                 ),
             ]
             result = MessageEventResult()

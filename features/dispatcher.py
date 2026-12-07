@@ -39,7 +39,7 @@ class DispatcherMixin:
         (re.compile(r"资讯(?:\s+(?:scs|scs software|truckersmp|tmp|全部|all))?"), "tmpnews"),
         (re.compile(r"活动\s*\d+"), "tmpevent_detail"),
         (re.compile(r"vtc\s*\d+"), "tmpvtc_info"),
-        (re.compile(r"(?:服务器\s+)?路况(?:\s*\S+)?"), "tmptraffic"),
+        (re.compile(r"(?:服务器\s+)?路况(?:\s+\S+){0,2}"), "tmptraffic"),
         (re.compile(r"服务器\s+(?:ets2|ats|欧卡|美卡)"), "tmpserver"),
     )
     _MENTION_COMMANDS = {
@@ -89,7 +89,7 @@ class DispatcherMixin:
         # The general event listener and AstrBot's command handler can both receive it.
         event._tmp_bot_command_handled = True
         if show_usage:
-            yield event.plain_result("用法: 活动 [活动ID] 或 vtc [VTC ID]")
+            yield MessageEventResult().message("用法: 活动 [活动ID] 或 vtc [VTC ID]").use_t2i(False)
         elif handler == "tmpserver":
             async for result in self.tmpserver(event):
                 yield result
@@ -117,10 +117,12 @@ class DispatcherMixin:
 13. TMP菜单
 
 服务器指令组:
-- 服务器 帮助（显示 ETS2/ATS、路况 s1、游戏时间按钮）
+- 服务器 帮助（显示 ETS2/ATS、全部路况、游戏时间按钮）
 - 服务器 ETS2 / 服务器 ATS
-- 服务器 路况 [s1/s2/p/a]
+- 服务器 路况 [e/a] [服务器简称]（e=ETS2，a=ATS）
 - 服务器 时间
+
+路况示例: 路况 e s1（欧卡），路况 a s1（美卡）
 
 DLC 指令组:
 - DLC 帮助（显示分类按钮）
@@ -150,7 +152,7 @@ DLC 指令组:
                 ("tmp-bot:server_time", "服务器 时间"),
             ],
             [
-                ("tmp-bot:server_traffic", "路况 s1"),
+                ("tmp-bot:server_traffic", "路况 e s1"),
                 ("tmp-bot:rank_total", "总里程排行"),
                 ("tmp-bot:rank_today", "今日里程排行"),
             ],

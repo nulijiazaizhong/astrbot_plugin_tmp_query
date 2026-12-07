@@ -3,14 +3,14 @@
 from ..core.exceptions import PlayerOfflineError, PluginError, UnsupportedFeatureError
 from ..renderers.map import legacy_map_type, map_profile_payload
 from ..render.templates import LOCATION_TEMPLATE
-from .astrbot_compat import AstrMessageEvent, Image, logger
+from .astrbot_compat import AstrMessageEvent, Image, MessageEventResult, logger
 
 
 class LocationMixin:
     async def tmplocate(self, event: AstrMessageEvent):
         tmp_id, error = await self._resolve_tmp_id_for_user_command(event, "定位")
         if error:
-            yield event.plain_result(error)
+            yield MessageEventResult().message(error).use_t2i(False)
             return
         try:
             result = await self.location_service.locate(tmp_id)

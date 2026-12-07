@@ -5,7 +5,7 @@ import re
 from ..core.exceptions import PluginError
 from ..render.templates import COMBINED_FOOTPRINT_TEMPLATE, FOOTPRINT_TEMPLATE
 from ..renderers.footprint import combined_payload, single_payload
-from .astrbot_compat import AstrMessageEvent, Image, logger
+from .astrbot_compat import AstrMessageEvent, Image, MessageEventResult, logger
 from .shared import command_text
 
 
@@ -71,11 +71,11 @@ class FootprintMixin:
                 key = f"{self._binding_key(event).split(':', 1)[0]}:{target}" if target else ""
                 tmp_id = self._get_bound_tmp_id(key)
             if not tmp_id:
-                yield event.plain_result("请输入正确的玩家编号 TMP ID")
+                yield MessageEventResult().message("请输入正确的玩家编号 TMP ID").use_t2i(False)
                 return
             result = await self.footprint_service.query(tmp_id, server_token)
         except (PluginError, ValueError) as exc:
-            yield event.plain_result(f"查询今日足迹失败: {exc}")
+            yield MessageEventResult().message(f"查询今日足迹失败: {exc}").use_t2i(False)
             return
         if not result.servers:
             yield event.plain_result(

@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 
 from ..core.exceptions import PluginError
-from .astrbot_compat import AstrMessageEvent
+from .astrbot_compat import AstrMessageEvent, MessageEventResult
 from .shared import _format_timestamp_to_beijing, command_text
 
 
@@ -28,7 +28,7 @@ class EventsMixin:
     async def tmpevent_detail(self, event: AstrMessageEvent):
         match = re.search(r"活动\s*(\d+)", command_text(event))
         if not match:
-            yield event.plain_result("用法: 活动 [活动ID]")
+            yield MessageEventResult().message("用法: 活动 [活动ID]").use_t2i(False)
             return
         try:
             detail = await self.event_service.event_detail(match.group(1))

@@ -23,7 +23,7 @@ from .features.violations import ViolationsMixin
 from .features.vtc import VtcMixin
 
 
-@register("tmp-bot", "BGYdook", "欧卡2TMP查询插件", "2.0.7", "https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query")
+@register("tmp-bot", "BGYdook", "欧卡2TMP查询插件", "2.0.8", "https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query")
 class TmpBotPlugin(
     LifecycleMixin,
     AvatarMixin,
@@ -218,8 +218,10 @@ class TmpBotPlugin(
             yield result
 
     @filter.command("服务器 路况")
-    async def cmd_server_traffic(self, event: AstrMessageEvent, server: str | None = None):
-        """查询服务器热门地点路况。"""
+    async def cmd_server_traffic(
+        self, event: AstrMessageEvent, game: str | None = None, server: str | None = None
+    ):
+        """查询 ETS2/ATS 服务器热门路况；e 表示 ETS2，a 表示 ATS。"""
         async for result in self._run_command_once(event, self.tmptraffic(event)):
             yield result
 
@@ -247,10 +249,58 @@ class TmpBotPlugin(
 
     @filter.button_action("tmp-bot:server_traffic")
     async def cb_tmp_server_traffic(self, event: AstrMessageEvent):
-        """处理路况 s1 按钮点击并返回路况查询结果。"""
+        """处理路况 e s1 按钮点击并以文本返回欧卡路况查询结果。"""
         if event.get_button_interaction() is None:
             return
-        async for result in self._traffic_query(event, "s1"):
+        async for result in self._traffic_query(event, "e", "s1", force_text=True):
+            yield result
+
+    @filter.button_action("tmp-bot:server_traffic_e_s2")
+    async def cb_tmp_server_traffic_e_s2(self, event: AstrMessageEvent):
+        """处理路况 e s2 按钮点击并以文本返回欧卡路况查询结果。"""
+        if event.get_button_interaction() is None:
+            return
+        async for result in self._traffic_query(event, "e", "s2", force_text=True):
+            yield result
+
+    @filter.button_action("tmp-bot:server_traffic_e_p")
+    async def cb_tmp_server_traffic_e_p(self, event: AstrMessageEvent):
+        """处理路况 e p 按钮点击并以文本返回欧卡 ProMods 路况查询结果。"""
+        if event.get_button_interaction() is None:
+            return
+        async for result in self._traffic_query(event, "e", "p", force_text=True):
+            yield result
+
+    @filter.button_action("tmp-bot:server_traffic_e_a")
+    async def cb_tmp_server_traffic_e_a(self, event: AstrMessageEvent):
+        """处理路况 e a 按钮点击并以文本返回欧卡 Arcade 路况查询结果。"""
+        if event.get_button_interaction() is None:
+            return
+        async for result in self._traffic_query(event, "e", "a", force_text=True):
+            yield result
+
+    @filter.button_action("tmp-bot:server_traffic_a_s1")
+    async def cb_tmp_server_traffic_a_s1(self, event: AstrMessageEvent):
+        """处理路况 a s1 按钮点击并以文本返回美卡 EU Simulation 路况查询结果。"""
+        if event.get_button_interaction() is None:
+            return
+        async for result in self._traffic_query(event, "a", "s1", force_text=True):
+            yield result
+
+    @filter.button_action("tmp-bot:server_traffic_a_s2")
+    async def cb_tmp_server_traffic_a_s2(self, event: AstrMessageEvent):
+        """处理路况 a s2 按钮点击并以文本返回美卡 US Simulation 路况查询结果。"""
+        if event.get_button_interaction() is None:
+            return
+        async for result in self._traffic_query(event, "a", "s2", force_text=True):
+            yield result
+
+    @filter.button_action("tmp-bot:server_traffic_a_a")
+    async def cb_tmp_server_traffic_a_a(self, event: AstrMessageEvent):
+        """处理路况 a a 按钮点击并以文本返回美卡 US Arcade 路况查询结果。"""
+        if event.get_button_interaction() is None:
+            return
+        async for result in self._traffic_query(event, "a", "a", force_text=True):
             yield result
 
     @filter.button_action("tmp-bot:server_time")

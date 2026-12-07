@@ -3,7 +3,7 @@
 import re
 
 from ..core.exceptions import PluginError
-from .astrbot_compat import AstrMessageEvent
+from .astrbot_compat import AstrMessageEvent, MessageEventResult
 from .shared import _format_timestamp_to_beijing, command_text
 
 
@@ -14,7 +14,7 @@ class VtcMixin:
     async def tmpvtc_info(self, event: AstrMessageEvent):
         match = re.search(r"vtc\s*(\d+)", command_text(event), flags=re.IGNORECASE)
         if not match:
-            yield event.plain_result("用法: vtc [VTC ID]")
+            yield MessageEventResult().message("用法: vtc [VTC ID]").use_t2i(False)
             return
         try:
             detail = await self.vtc_service.detail(match.group(1))

@@ -1,7 +1,7 @@
 name: astrbot_plugin_tmp_bot
 display_name: TMP查询
 description: 欧洲卡车模拟2 TMP查询机器人 - 支持玩家信息查询、位置查询、服务器状态查询、里程排行榜、地图DLC、足迹等功能
-version: v2.0.7
+version: v2.0.8
 main: main.py
 author: 晚安（Goodnight_An）
 homepage: https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query
@@ -60,8 +60,8 @@ commands:
     description: 按 VTC ID 查询 TruckersMP 车队资料
     usage: vtc 67596
   - name: 服务器 路况
-    description: 查询服务器热门地点路况（按人数显示前 10 个地点）
-    usage: 路况 [s1/s2/p/a] 或 服务器 路况 [s1/s2/p/a]
+    description: 查询 ETS2/ATS 服务器热门路况，使用统一深色表格图片
+    usage: 路况 [e/a] [服务器]（e=ETS2，a=ATS），例如 路况 e s1 或 路况 a s1
   - name: 总里程排行
     description: 查看总里程排行榜
     usage: 总里程排行

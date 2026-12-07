@@ -161,7 +161,7 @@ class NewsMixin:
             else:
                 source_key = self._SOURCE_ALIASES.get(normalized)
                 if not source_key:
-                    yield event.plain_result("用法：资讯 [SCS / TMP]")
+                    yield MessageEventResult().message("用法：资讯 [SCS / TMP]").use_t2i(False)
                     return
                 item = await self.news_service.latest(source_key)
                 items = [item] if item else []
