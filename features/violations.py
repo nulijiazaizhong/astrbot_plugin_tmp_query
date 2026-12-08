@@ -27,7 +27,7 @@ class ViolationsMixin:
         try:
             player, bans = await self.violation_service.history(tmp_id)
         except PluginError as exc:
-            yield event.plain_result(f"查询封禁记录失败: {exc}")
+            yield MessageEventResult().message(f"查询封禁记录失败: {exc}").use_t2i(False)
             return
 
         bans = sorted(bans, key=lambda ban: ban.time_added or "", reverse=True)
@@ -46,7 +46,7 @@ class ViolationsMixin:
                 message += "\n\n该用户的封禁记录被隐藏，暂无可公开的封禁详情。"
             else:
                 message += "\n\n未查询到公开封禁记录。"
-            yield event.plain_result(message)
+            yield MessageEventResult().message(message).use_t2i(False)
             return
 
         message += f"\n\n封禁详情（共 {len(bans)} 条）"
@@ -54,6 +54,8 @@ class ViolationsMixin:
             reason = str(ban.reason or "").strip()
             if not reason or _is_hidden_ban_reason(reason):
                 reason = "该用户的封禁原因被隐藏"
+            else:
+                reason = await self._translate_text(reason)
             expiration = player.ban_until if ban.active and not ban.expiration else ban.expiration
             message += f"\n\n{index}. {'🔴 生效中' if ban.active else '⚪ 已结束'}"
             message += f"\n记录时间: {_format_timestamp_to_beijing(ban.time_added)}"
@@ -64,4 +66,4 @@ class ViolationsMixin:
                 if ban.admin_id is not None:
                     admin += f" (ID: {ban.admin_id})"
                 message += f"\n处理 GM: {admin}"
-        yield event.plain_result(message)
+        yield MessageEventResult().message(message).use_t2i(False)
