@@ -698,7 +698,6 @@ FOOTPRINT_TEMPLATE = """
   </div>
 </div>
 <script>
-  var mapType = {{ map_type|tojson }};
   var c = {{ map_profile|tojson }};
   c.calc = function(xx, yy) {
     var e = c.extent;
@@ -706,7 +705,6 @@ FOOTPRINT_TEMPLATE = """
   };
 
   var map = L.map('map', { attributionControl: false, crs: L.CRS.Simple, zoomControl: false, zoomSnap: 0.2, zoomDelta: 0.2 });
-  var c = cfg[mapType];
   var b = L.latLngBounds(
     map.unproject([0, c.bounds.y], c.maxZoom),
     map.unproject([c.bounds.x, 0], c.maxZoom)

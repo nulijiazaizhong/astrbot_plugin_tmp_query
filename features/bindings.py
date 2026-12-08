@@ -3,7 +3,7 @@
 import re
 from typing import Any
 
-from ..core.exceptions import PlayerNotFoundError, PluginError, UnsupportedFeatureError
+from ..core.exceptions import PlayerNotFoundError, PluginError
 from .astrbot_compat import AstrMessageEvent, MessageEventResult
 from .shared import command_text
 
@@ -51,9 +51,6 @@ class BindingMixin:
         try:
             tmp_id = await self.player_service.resolve_tmp_id(match.group(1))
             player = await self.tmp_api.player_info(int(tmp_id))
-        except UnsupportedFeatureError as exc:
-            yield event.plain_result(str(exc))
-            return
         except PlayerNotFoundError:
             yield event.plain_result("玩家不存在，请检查ID是否正确")
             return

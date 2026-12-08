@@ -35,7 +35,7 @@ class DispatcherMixin:
         (re.compile(r"(?:查询|查)(?:\s*\d+)?"), "tmpquery"),
         (re.compile(r"定位(?:\s*\d+)?"), "tmplocate"),
         (re.compile(r"足迹(?:\s*\S+)?(?:\s*\d+)?"), "tmptoday_footprint"),
-        (re.compile(r"查违规(?:\s*\d+)?"), "tmpviolations"),
+        (re.compile(r"查封禁(?:\s*\d+)?"), "tmpbans"),
         (re.compile(r"资讯(?:\s+(?:scs|scs software|truckersmp|tmp|全部|all))?"), "tmpnews"),
         (re.compile(r"活动\s*\d+"), "tmpevent_detail"),
         (re.compile(r"vtc\s*\d+"), "tmpvtc_info"),
@@ -47,7 +47,7 @@ class DispatcherMixin:
         "查": "tmpquery",
         "定位": "tmplocate",
         "足迹": "tmptoday_footprint",
-        "查违规": "tmpviolations",
+        "查封禁": "tmpbans",
     }
 
     def _match_command(self, msg: str, event: AstrMessageEvent) -> str | None:
@@ -109,7 +109,7 @@ class DispatcherMixin:
 5. 总里程排行
 6. 今日里程排行
 7. 足迹 [服务器简称] [TMP ID]
-8. 查违规 [TMP ID]
+8. 查封禁 [TMP ID]
 9. 活动 [活动ID]
 10. VTC [VTC ID]
 11. 插件版本
@@ -130,7 +130,7 @@ DLC 指令组:
 - DLC 地图 / DLC 玩法 / DLC 货物 / DLC 挂车
 - DLC 改装/内饰 / DLC 涂装 / DLC 免费
 
-使用提示: 绑定后可直接发送 查询/定位/足迹/查违规；地图 source 支持 Europe、TMP、Europe_Promods、TMP_Promods。
+使用提示: 绑定后可直接发送 查询/定位/足迹/查封禁；地图 source 支持 Europe、TMP、Europe_Promods、TMP_Promods。
 """
         get_platform = getattr(event, "get_platform_name", None)
         platform = get_platform() if callable(get_platform) else ""

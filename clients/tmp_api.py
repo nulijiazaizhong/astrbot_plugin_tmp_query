@@ -27,6 +27,7 @@ from ..models.tmp import (
     MileageRanking,
     News,
     Player,
+    PlayerBan,
     PlayerMileage,
     Server,
     ServerTime,
@@ -124,6 +125,13 @@ class TMPAPIClient:
     async def player_info(self, tmp_id: int) -> Player:
         self._positive_id(tmp_id)
         return Player.from_dict(await self._get("/player/info", {"tmpId": tmp_id}))
+
+    async def player_info_by_steam(self, steam_id: str) -> Player:
+        return Player.from_dict(await self._get("/player/info", {"steamId": steam_id}))
+
+    async def player_bans(self, tmp_id: int) -> list[PlayerBan]:
+        self._positive_id(tmp_id)
+        return parse_models(PlayerBan, await self._get("/player/banList", {"tmpId": tmp_id}))
 
     async def player_mileage(self, tmp_ids: list[int]) -> list[PlayerMileage]:
         ids = [self._positive_id(value) for value in tmp_ids]

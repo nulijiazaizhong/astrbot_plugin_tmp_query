@@ -4,7 +4,7 @@ import asyncio
 from dataclasses import dataclass
 
 from ..clients.tmp_api import TMPAPIClient
-from ..core.exceptions import MapCoordinateError, UnsupportedFeatureError
+from ..core.exceptions import MapCoordinateError
 from ..models.tmp import MapPlayer, Player
 from .map import MapService
 
@@ -25,7 +25,8 @@ class PlayerService:
     async def resolve_tmp_id(self, value: str) -> str:
         value = value.strip()
         if len(value) == 17 and value.startswith("7") and value.isdigit():
-            raise UnsupportedFeatureError("Steam ID 查询", "当前 接口 未提供按 Steam ID 解析玩家的接口，请使用 TMP ID")
+            player = await self.api.player_info_by_steam(value)
+            return str(player.tmp_id)
         if not value.isdigit() or int(value) < 1:
             raise ValueError("TMP ID 必须是正整数")
         return str(int(value))

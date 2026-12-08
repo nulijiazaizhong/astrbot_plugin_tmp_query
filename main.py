@@ -23,7 +23,7 @@ from .features.violations import ViolationsMixin
 from .features.vtc import VtcMixin
 
 
-@register("tmp-bot", "BGYdook", "欧卡2TMP查询插件", "2.0.8", "https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query")
+@register("tmp-bot", "BGYdook", "欧卡2TMP查询插件", "2.0.9", "https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query")
 class TmpBotPlugin(
     LifecycleMixin,
     AvatarMixin,
@@ -69,7 +69,7 @@ class TmpBotPlugin(
 
     @filter.command("查询", alias={"查"})
     async def cmd_tmp_query(self, event: AstrMessageEvent, tmp_id: str | None = None):
-        """查询玩家资料；可指定 TMP ID、@用户或使用绑定 ID。"""
+        """查询玩家资料；可指定 TMP ID、Steam ID、@用户或使用绑定 ID。"""
         async for result in self._run_command_once(event, self.tmpquery(event)):
             yield result
 
@@ -99,10 +99,10 @@ class TmpBotPlugin(
         async for result in self._run_command_once(event, self.tmptoday_footprint(event)):
             yield result
 
-    @filter.command("查违规")
-    async def cmd_tmp_violations(self, event: AstrMessageEvent, tmp_id: str | None = None):
-        """查询玩家违规记录；当前接口缺少完整列表时会明确提示。"""
-        async for result in self._run_command_once(event, self.tmpviolations(event)):
+    @filter.command("查封禁")
+    async def cmd_tmp_bans(self, event: AstrMessageEvent, tmp_id: str | None = None):
+        """查询玩家当前封禁状态及公开封禁记录。"""
+        async for result in self._run_command_once(event, self.tmpbans(event)):
             yield result
 
     @filter.button_action("tmp-bot:rank_total")

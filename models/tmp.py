@@ -49,6 +49,16 @@ class Player(ApiModel):
 
 
 @dataclass(frozen=True)
+class PlayerBan(ApiModel):
+    expiration: str | None = None
+    time_added: str | None = None
+    reason: str | None = None
+    active: bool = False
+    admin_name: str | None = None
+    admin_id: int | None = field(default=None, metadata=_alias("adminID"))
+
+
+@dataclass(frozen=True)
 class PlayerMileage(ApiModel):
     tmp_id: int = field(metadata=_alias("tmpId"))
     tmp_name: str | None = None

@@ -1,7 +1,7 @@
 name: astrbot_plugin_tmp_bot
 display_name: TMP查询
 description: 欧洲卡车模拟2 TMP查询机器人 - 支持玩家信息查询、位置查询、服务器状态查询、里程排行榜、地图DLC、足迹等功能
-version: v2.0.8
+version: v2.0.9
 main: main.py
 author: 晚安（Goodnight_An）
 homepage: https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query
@@ -19,7 +19,7 @@ features:
   - 玩家位置信息查询（底图渲染）
   - 服务器热门地点路况查询
   - 欧卡/美卡服务器状态查询
-  - 玩家违规记录查询
+  - 玩家封禁记录查询
   - TruckersMP 游戏内时间查询
   - TruckersMP 活动详情查询
   - TruckersMP VTC 车队资料查询
@@ -47,9 +47,9 @@ commands:
   - name: 服务器
     description: 服务器指令组；使用 服务器 帮助 查看 ETS2/ATS 查询按钮
     usage: 服务器 ETS2 或 服务器 ATS
-  - name: 查违规
-    description: 查询玩家公开的 TMP 违规/封禁记录
-    usage: 查违规 123456 或 查违规（使用绑定 ID）
+  - name: 查封禁
+    description: 查询玩家当前封禁状态及公开封禁记录
+    usage: 查封禁 123456 或 查封禁（使用绑定 ID）
   - name: 服务器 时间
     description: 查询 TruckersMP 当前游戏内时间
     usage: 服务器 时间
