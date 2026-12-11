@@ -1,3 +1,7 @@
+## 版本 v2.0.10
+
+- 兼容 AstrBot 4.30.4：移除 `metadata.yaml` 中格式已失效的 Python 包依赖列表，继续通过 `requirements.txt` 安装依赖，修复插件启动时的 `PluginDependencyError`。
+
 ## 版本 v2.0.9
 
 - 修复足迹图片因引用未定义的 `cfg` 导致瓦片和轨迹均未绘制的问题。
