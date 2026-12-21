@@ -76,11 +76,57 @@ class UpdateMixin:
 
     @staticmethod
     def _tmp_update_group_key(origin: str, info: Dict[str, str]) -> str:
-        """同一平台的同一个群共用发送记录，不受成员隔离会话等前缀影响。"""
-        platform_id = origin.split(":", 1)[0]
+        """同一平台实例的同一目标共用发送记录，不受 unique_session 影响。"""
         parts = origin.split(":", 2)
-        group_id = str(info.get("group_id") or (parts[2] if len(parts) == 3 else ""))
-        return f"{platform_id}:GroupMessage:{group_id}"
+        platform_id = str(info.get("platform_id") or (parts[0] if parts else ""))
+        message_type = str(
+            info.get("message_type") or (parts[1] if len(parts) == 3 else "GroupMessage")
+        )
+        target_id = str(
+            info.get("target_id")
+            or info.get("group_id")
+            or (parts[2] if len(parts) == 3 else "")
+        )
+        return f"{platform_id}:{message_type}:{target_id}"
+
+    @staticmethod
+    def _remember_qq_official_scene(platform: Any, target_id: str, scene: str) -> bool:
+        """通过适配器公开到实例的兼容接口恢复场景，不写入或复用 msg_id。"""
+        remember_scene = getattr(platform, "remember_session_scene", None)
+        scenes = getattr(platform, "_session_scene", None)
+        if not target_id or scene not in {"group", "channel", "friend"}:
+            return False
+        if not callable(remember_scene) or not isinstance(scenes, dict):
+            return False
+        if scenes.get(target_id) != scene:
+            remember_scene(target_id, scene)
+        return True
+
+    def _restore_qq_official_sessions(self) -> None:
+        """在适配器已加入平台管理器后，恢复本插件确认过的会话场景。"""
+        manager = getattr(self.context, "platform_manager", None)
+        get_insts = getattr(manager, "get_insts", None)
+        if not callable(get_insts):
+            return
+        restored = 0
+        for platform in get_insts() or []:
+            try:
+                meta = platform.meta()
+            except Exception as exc:
+                logger.debug(f"读取平台元数据失败，暂不恢复 QQ 会话: {exc}")
+                continue
+            if getattr(meta, "name", "") != "qq_official":
+                continue
+            platform_id = str(getattr(meta, "id", "") or "")
+            for info in self._tmp_session_routes.values():
+                if str(info.get("platform_id") or "") != platform_id:
+                    continue
+                target_id = str(info.get("target_id") or info.get("group_id") or "")
+                scene = str(info.get("scene") or "")
+                if self._remember_qq_official_scene(platform, target_id, scene):
+                    restored += 1
+        if restored:
+            logger.info(f"已恢复 {restored} 条 QQ 官方会话路由")
 
     async def _send_tmp_update_message(
         self,
@@ -89,15 +135,25 @@ class UpdateMixin:
         message: MessageEventResult,
     ) -> bool:
         target = self._tmp_update_group_key(origin, info)
-        platform_id, _, group_id = target.split(":", 2)
+        platform_id, message_type, target_id = target.split(":", 2)
         get_platform = getattr(self.context, "get_platform_inst", None)
         platform = get_platform(platform_id) if callable(get_platform) else None
         if platform is not None and platform.meta().name == "qq_official":
+            scene = str(info.get("scene") or "")
             scenes = getattr(platform, "_session_scene", {})
-            remember_scene = getattr(platform, "remember_session_scene", None)
-            # 重启会清空 QQ 官方内存缓存；旧版没有该接口时保持原发送逻辑。
-            if not scenes.get(group_id) and callable(remember_scene):
-                remember_scene(group_id, "group")
+            scene = scene or str(scenes.get(target_id) or "")
+            if scene not in {"group", "channel", "friend"}:
+                raise RuntimeError("QQ 会话场景未确认，请在目标群或频道重新发送一条消息后再试")
+            valid_scenes = {"GroupMessage": {"group", "channel"}, "FriendMessage": {"friend"}}
+            if scene not in valid_scenes.get(message_type, set()):
+                raise RuntimeError(f"QQ 会话类型与场景不匹配: {message_type}/{scene}")
+            if not self._remember_qq_official_scene(platform, target_id, scene):
+                raise RuntimeError("当前 AstrBot 的 QQ 官方适配器不支持会话场景恢复")
+            if scene == "group" and not getattr(platform, "_allow_group_proactive_send", False):
+                raise RuntimeError("当前 QQ 官方适配器未允许普通群主动发送")
+            cached_msg_id = getattr(platform, "_session_last_message_id", {}).get(target_id)
+            if scene == "channel" and not cached_msg_id:
+                raise RuntimeError("当前 AstrBot 版本对 QQ 频道主动发送仍要求新的 msg_id")
         return await self.context.send_message(target, message)
 
     @staticmethod
@@ -145,6 +201,7 @@ class UpdateMixin:
     def _load_tmp_update_state(self) -> None:
         self._tmp_update_state = {}
         self._tmp_update_groups = {}
+        self._tmp_session_routes = {}
         try:
             if os.path.exists(self._tmp_update_state_file):
                 if os.path.getsize(self._tmp_update_state_file) > 2 * 1024 * 1024:
@@ -164,9 +221,45 @@ class UpdateMixin:
                 group_id = str(info.get("group_id") or self._tmp_update_origin_group_id(origin) or "")
                 if not group_id:
                     continue
-                self._tmp_update_groups[origin] = {
+                parts = origin.split(":", 2)
+                route = {
                     "platform_id": str(info.get("platform_id") or origin.split(":", 1)[0]),
                     "group_id": group_id,
+                    "target_id": str(info.get("target_id") or group_id),
+                    "message_type": str(
+                        info.get("message_type") or (parts[1] if len(parts) == 3 else "GroupMessage")
+                    ),
+                    "scene": str(info.get("scene") or ""),
+                    "name": str(info.get("name") or ""),
+                }
+                valid_scenes = {"GroupMessage": {"", "group", "channel"}, "FriendMessage": {"", "friend"}}
+                if route["scene"] not in valid_scenes.get(route["message_type"], set()):
+                    route["scene"] = ""
+                self._tmp_update_groups[origin] = route
+                route_key = self._tmp_update_group_key(origin, route)
+                self._tmp_session_routes[route_key] = dict(route)
+
+        routes = self._tmp_update_state.get("routes")
+        if isinstance(routes, dict):
+            for origin, info in routes.items():
+                if not isinstance(origin, str) or not isinstance(info, dict):
+                    continue
+                target_id = str(info.get("target_id") or info.get("group_id") or "")
+                platform_id = str(info.get("platform_id") or "")
+                message_type = str(info.get("message_type") or "")
+                scene = str(info.get("scene") or "")
+                if not target_id or not platform_id or message_type not in {"GroupMessage", "FriendMessage"}:
+                    continue
+                valid_scenes = {"GroupMessage": {"", "group", "channel"}, "FriendMessage": {"", "friend"}}
+                if scene not in valid_scenes.get(message_type, set()):
+                    continue
+                route_key = f"{platform_id}:{message_type}:{target_id}"
+                self._tmp_session_routes[route_key] = {
+                    "platform_id": platform_id,
+                    "group_id": str(info.get("group_id") or ""),
+                    "target_id": target_id,
+                    "message_type": message_type,
+                    "scene": scene,
                     "name": str(info.get("name") or ""),
                 }
 
@@ -189,8 +282,9 @@ class UpdateMixin:
 
     def _save_tmp_update_state(self) -> None:
         try:
-            self._tmp_update_state["schema"] = 1
+            self._tmp_update_state["schema"] = 2
             self._tmp_update_state["groups"] = self._tmp_update_groups
+            self._tmp_update_state["routes"] = self._tmp_session_routes
             directory = os.path.dirname(self._tmp_update_state_file)
             if directory:
                 os.makedirs(directory, exist_ok=True)
@@ -218,15 +312,39 @@ class UpdateMixin:
         except Exception as e:
             logger.error(f"保存联机插件更新状态失败: {e}")
 
+    @staticmethod
+    def _qq_official_event_scene(event: Any) -> str:
+        """只根据 QQ 原始事件确认场景，不能由 GroupMessage 推断普通群。"""
+        message_obj = getattr(event, "message_obj", None)
+        raw = getattr(message_obj, "raw_message", None)
+        raw_name = type(raw).__name__
+        interaction_scene = getattr(raw, "scene", None)
+        if raw_name == "Interaction":
+            return {"group": "group", "guild": "channel", "c2c": "friend"}.get(interaction_scene, "")
+        if raw_name.endswith("GroupMessage") and getattr(raw, "group_openid", None):
+            return "group"
+        if raw_name in {"Message", "PatchedMessage"} and getattr(raw, "channel_id", None):
+            return "channel"
+        if raw_name in {"DirectMessage", "PatchedDirectMessage", "C2CMessage", "PatchedC2CMessage"}:
+            return "friend"
+        return ""
+
     def _remember_tmp_update_group(self, event: Any) -> None:
-        """从收到的群消息中记录群会话，作为 OneBot 群列表接口不可用时的兜底。"""
+        """记录真实会话目标和 QQ 场景；unique_session 只影响原始 UMO，不影响路由。"""
         try:
             get_platform_name = getattr(event, "get_platform_name", None)
-            if callable(get_platform_name) and get_platform_name() == "discord":
+            platform_name = get_platform_name() if callable(get_platform_name) else ""
+            if platform_name == "discord":
                 return
             get_group_id = getattr(event, "get_group_id", None)
-            group_id = get_group_id() if callable(get_group_id) else ""
-            if not group_id:
+            group_id = str(get_group_id() if callable(get_group_id) else "" or "")
+            get_message_type = getattr(event, "get_message_type", None)
+            message_type_obj = get_message_type() if callable(get_message_type) else None
+            message_type = str(getattr(message_type_obj, "value", message_type_obj or "GroupMessage"))
+            get_sender_id = getattr(event, "get_sender_id", None)
+            sender_id = str(get_sender_id() if callable(get_sender_id) else "" or "")
+            target_id = group_id or sender_id
+            if not target_id:
                 return
             origin = str(getattr(event, "unified_msg_origin", "") or "")
             if not origin:
@@ -239,14 +357,26 @@ class UpdateMixin:
             get_platform_id = getattr(event, "get_platform_id", None)
             if callable(get_platform_id):
                 platform_id = str(get_platform_id() or "")
+            route_key = f"{platform_id or origin.split(':', 1)[0]}:{message_type}:{target_id}"
+            previous = self._tmp_session_routes.get(route_key) or {}
+            scene = self._qq_official_event_scene(event) if platform_name == "qq_official" else ""
             info = {
                 "platform_id": platform_id or origin.split(":", 1)[0],
-                "group_id": str(group_id),
-                "name": str((self._tmp_update_groups.get(origin) or {}).get("name") or ""),
+                "group_id": group_id,
+                "target_id": target_id,
+                "message_type": message_type,
+                "scene": scene or str(previous.get("scene") or ""),
+                "name": str(previous.get("name") or ""),
             }
-            self._tmp_update_groups[origin] = info
+            changed = previous != info
+            self._tmp_session_routes[route_key] = info
+            if group_id:
+                changed = changed or self._tmp_update_groups.get(route_key) != info
+                self._tmp_update_groups[route_key] = dict(info)
+            if changed:
+                self._save_tmp_update_state()
         except Exception as exc:
-            logger.debug(f"记录更新通知群组失败: {exc}")
+            logger.debug(f"记录更新通知会话失败: {exc}")
 
     async def _discover_tmp_update_groups(self) -> Dict[str, Dict[str, str]]:
         """获取需要推送的群会话。

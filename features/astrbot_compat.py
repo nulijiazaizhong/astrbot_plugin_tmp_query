@@ -34,6 +34,12 @@ except ModuleNotFoundError as exc:
 
             return decorator
 
+        def on_platform_loaded(self, **kwargs):
+            def decorator(func):
+                return func
+
+            return decorator
+
     filter = _DummyFilter()
 
     class AstrMessageEvent:

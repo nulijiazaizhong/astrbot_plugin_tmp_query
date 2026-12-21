@@ -81,6 +81,7 @@ class LifecycleMixin:
         )
         self._tmp_update_state: Dict[str, Any] = {}
         self._tmp_update_groups: Dict[str, Dict[str, str]] = {}
+        self._tmp_session_routes: Dict[str, Dict[str, str]] = {}
         self._tmp_update_task: Optional[asyncio.Task] = None
         self._news_update_task: Optional[asyncio.Task] = None
         self._notify_owner_token = f"{os.getpid()}-{id(self)}"
@@ -150,6 +151,7 @@ class LifecycleMixin:
         self.session = await self.http_client.start()
         self.log.info(f"接口: {self.settings.tmp_api.base_url}; 地图资源: {self.settings.map.base_url}")
         self._load_tmp_update_state()
+        self._restore_qq_official_sessions()
         self._claim_notify_owner()
         self._start_tmp_update_task()
         self._start_news_update_task()

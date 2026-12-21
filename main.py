@@ -23,7 +23,7 @@ from .features.violations import ViolationsMixin
 from .features.vtc import VtcMixin
 
 
-@register("tmp-bot", "BGYdook", "欧卡2TMP查询插件", "2.0.10", "https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query")
+@register("tmp-bot", "BGYdook", "欧卡2TMP查询插件", "2.0.11", "https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query")
 class TmpBotPlugin(
     LifecycleMixin,
     AvatarMixin,
@@ -47,6 +47,11 @@ class TmpBotPlugin(
     Star,
 ):
     """TruckersMP commands for AstrBot."""
+
+    @filter.on_platform_loaded()
+    async def _on_platform_loaded_restore_sessions(self):
+        """平台实例加载或重载后恢复已确认的 QQ 会话路由。"""
+        self._restore_qq_official_sessions()
 
     @filter.event_message_type(filter.EventMessageType.ALL)
     async def _on_any_message_dispatch(self, event: AstrMessageEvent):
