@@ -15,6 +15,7 @@ from .astrbot_compat import AstrMessageEvent, MessageEventResult, logger
 
 class UpdateMixin:
     TMP_UPDATE_MAX_NOTIFY_ATTEMPTS = 10
+    QQ_OFFICIAL_PLATFORM_NAMES = {"qq_official", "qq_official_webhook"}
 
     @staticmethod
     def _as_config_bool(value: Any, default: bool) -> bool:
@@ -115,7 +116,7 @@ class UpdateMixin:
             except Exception as exc:
                 logger.debug(f"读取平台元数据失败，暂不恢复 QQ 会话: {exc}")
                 continue
-            if getattr(meta, "name", "") != "qq_official":
+            if getattr(meta, "name", "") not in self.QQ_OFFICIAL_PLATFORM_NAMES:
                 continue
             platform_id = str(getattr(meta, "id", "") or "")
             for info in self._tmp_session_routes.values():
@@ -138,7 +139,7 @@ class UpdateMixin:
         platform_id, message_type, target_id = target.split(":", 2)
         get_platform = getattr(self.context, "get_platform_inst", None)
         platform = get_platform(platform_id) if callable(get_platform) else None
-        if platform is not None and platform.meta().name == "qq_official":
+        if platform is not None and platform.meta().name in self.QQ_OFFICIAL_PLATFORM_NAMES:
             scene = str(info.get("scene") or "")
             scenes = getattr(platform, "_session_scene", {})
             scene = scene or str(scenes.get(target_id) or "")
@@ -359,7 +360,7 @@ class UpdateMixin:
                 platform_id = str(get_platform_id() or "")
             route_key = f"{platform_id or origin.split(':', 1)[0]}:{message_type}:{target_id}"
             previous = self._tmp_session_routes.get(route_key) or {}
-            scene = self._qq_official_event_scene(event) if platform_name == "qq_official" else ""
+            scene = self._qq_official_event_scene(event) if platform_name in self.QQ_OFFICIAL_PLATFORM_NAMES else ""
             info = {
                 "platform_id": platform_id or origin.split(":", 1)[0],
                 "group_id": group_id,
@@ -515,7 +516,7 @@ class UpdateMixin:
             raise
 
     async def _check_tmp_plugin_update(self) -> None:
-        async with self._tmp_update_check_lock:
+        async with self._notify_state_lock:
             self._reload_tmp_update_state()
             await self._check_tmp_plugin_update_locked()
 
@@ -566,6 +567,8 @@ class UpdateMixin:
             await self._broadcast_pending_tmp_update(pending)
 
     async def _broadcast_pending_tmp_update(self, pending: Dict[str, Any]) -> None:
+        if not self._is_notify_owner():
+            return
         snapshot = pending.get("snapshot") or {}
         notified = pending.get("notified")
         if not isinstance(notified, list):
@@ -628,6 +631,8 @@ class UpdateMixin:
         )
 
         for index, (origin, info) in enumerate(targets):
+            if not self._is_notify_owner():
+                return
             label = info.get("name") or info.get("group_id") or origin
             try:
                 ok = await asyncio.wait_for(

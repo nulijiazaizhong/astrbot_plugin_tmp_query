@@ -179,7 +179,7 @@ class NewsMixin:
             yield await self._news_result(self._news_dict(item), force_text=force_text)
 
     async def _check_news_update(self) -> None:
-        async with self._news_update_check_lock:
+        async with self._notify_state_lock:
             self._reload_tmp_update_state()
             try:
                 items = await self.tmp_api.news_list(limit=100)
@@ -241,6 +241,8 @@ class NewsMixin:
         if not hasattr(self.context, "send_message"):
             logger.warning("当前 AstrBot 版本不允许主动发送消息，无法推送官方资讯")
             return
+        if not self._is_notify_owner():
+            return
         all_groups = await self._discover_tmp_update_groups()
         if not all_groups:
             logger.warning("未发现可用群聊，官方资讯将在下次检测时重试")
@@ -264,6 +266,8 @@ class NewsMixin:
                 logger.info(f"资讯文章或海报尚未发布，下轮重试：{item_id}")
                 continue
             for group_key, origin, info in groups:
+                if not self._is_notify_owner():
+                    return
                 notification_key = f"{group_key}:{item_id}"
                 if notification_key in notified:
                     continue

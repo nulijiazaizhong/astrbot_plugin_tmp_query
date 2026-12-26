@@ -85,8 +85,7 @@ class LifecycleMixin:
         self._tmp_update_task: Optional[asyncio.Task] = None
         self._news_update_task: Optional[asyncio.Task] = None
         self._notify_owner_token = f"{os.getpid()}-{id(self)}"
-        self._tmp_update_check_lock = asyncio.Lock()
-        self._news_update_check_lock = asyncio.Lock()
+        self._notify_state_lock = asyncio.Lock()
         self.binding_repository = BindingRepository(self.bind_file, self.log)
         self.map_service = MapService(self.map_provider)
         self.player_service = PlayerService(self.tmp_api, self.map_service)
@@ -142,8 +141,9 @@ class LifecycleMixin:
         try:
             with open(self._tmp_update_state_file + ".owner", "r", encoding="utf-8") as f:
                 return f.read().strip() == self._notify_owner_token
-        except Exception:
-            return True
+        except Exception as exc:
+            logger.warning(f"读取自动检测实例所有权失败，当前实例停止检测: {exc}")
+            return False
 
     async def initialize(self):
         if self.session is not None and not self.session.closed:
