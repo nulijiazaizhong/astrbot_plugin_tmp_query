@@ -86,7 +86,7 @@ class Event(ApiModel):
     vtc: EventVTC = field(default_factory=EventVTC)
     user: EventCreator = field(default_factory=EventCreator)
     attendances: EventAttendances = field(default_factory=EventAttendances)
-    dlcs: dict[str, str] = field(default_factory=dict)
+    dlcs: dict[str, str] | None = field(default_factory=dict)
     url: str | None = None
     created_at: str | None = None
     updated_at: str | None = None

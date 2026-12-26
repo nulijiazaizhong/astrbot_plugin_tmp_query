@@ -106,6 +106,32 @@ class Vtc(ApiModel):
     cover_url: str | None = None
     member_count: int | None = None
     create_time: str | None = None
+    owner_username: str | None = None
+    slogan: str | None = None
+    tag: str | None = None
+    information: str | None = None
+    rules: str | None = None
+    requirements: str | None = None
+    website: str | None = None
+    socials: dict[str, str | None] | None = None
+    games: dict[str, bool] | None = None
+    dlcs: dict[str, str] | None = None
+    recruitment: str | None = None
+    language: str | None = None
+    languages: list[str] | None = None
+    verified: bool | None = None
+    validated: bool | None = None
+
+
+@dataclass(frozen=True)
+class VtcRole(ApiModel):
+    id: int
+    name: str | None = None
+    order: int | None = None
+    color: str | None = None
+    owner: bool = False
+    created_at: str | None = None
+    updated_at: str | None = None
 
 
 @dataclass(frozen=True)
@@ -116,6 +142,10 @@ class VtcMember(ApiModel):
     role: str | None = None
     is_owner: bool | None = None
     join_date: str | None = None
+    avatar_url: str | None = None
+    steam_id: str | None = None
+    roles: list[VtcRole] = field(default_factory=list)
+    role_id: int | None = None
 
 
 @dataclass(frozen=True)

@@ -34,9 +34,9 @@ from ..models.tmp import (
     TmpVersion,
     TrafficArea,
     TruckyOnlineStatus,
-    Vtc,
     VtcMember,
 )
+from ..models.vtc import VtcCollection, VtcDetails
 from ..utils.time import BEIJING_TZ
 
 
@@ -151,9 +151,42 @@ class TMPAPIClient:
     async def traffic(self, game: str, server: str) -> list[TrafficArea]:
         return parse_models(TrafficArea, await self._get("/traffic", {"game": game, "server": server}))
 
-    async def vtc_info(self, vtc_id: int) -> Vtc:
-        self._positive_id(vtc_id, "vtcId")
-        return Vtc.from_dict(await self._get("/vtc/info", {"vtcId": vtc_id}))
+    async def vtc_list(self) -> VtcCollection:
+        return VtcCollection.from_dict(await self._get("/vtc/list"))
+
+    async def vtc_info(
+        self,
+        vtc_id: int,
+        *,
+        include: str | None = None,
+        news_id: int | None = None,
+        role_id: int | None = None,
+        member_id: int | None = None,
+        event_id: int | None = None,
+    ) -> VtcDetails:
+        params: dict[str, int | str] = {"vtcId": self._positive_id(vtc_id, "vtcId")}
+        sections = {"news", "roles", "members", "events", "attending", "partners"}
+        requested = set()
+        if include is not None:
+            parts = [part.strip() for part in include.split(",")]
+            if set(parts) - sections - {"all"}:
+                raise ValueError("include 仅支持 all、news、roles、members、events、attending、partners")
+            params["include"] = ",".join(parts)
+            requested.update(sections if "all" in parts else parts)
+        for key, value, field in (
+            ("newsId", news_id, "article"),
+            ("roleId", role_id, "role"),
+            ("memberId", member_id, "member"),
+            ("eventId", event_id, "event"),
+        ):
+            if value is not None:
+                params[key] = self._positive_id(value, key)
+                requested.add(field)
+        detail = VtcDetails.from_dict(await self._get("/vtc/info", params))
+        for field in requested:
+            if getattr(detail, field) is None:
+                raise ResponseFormatError(f"VTC 接口未返回 {field}，请检查接口版本")
+        return detail
 
     async def vtc_members(self, vtc_id: int) -> list[VtcMember]:
         self._positive_id(vtc_id, "vtcId")

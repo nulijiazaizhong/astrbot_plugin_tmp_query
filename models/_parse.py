@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import types
 from dataclasses import MISSING, fields
+from functools import cache
 from typing import Any, Union, get_args, get_origin, get_type_hints
 
 from ..core.exceptions import ResponseFormatError
 
 _MISSING = object()
+_model_hints = cache(get_type_hints)
 
 
 def _convert(value: Any, annotation: Any) -> Any:
@@ -66,7 +68,7 @@ def _convert(value: Any, annotation: Any) -> Any:
 def parse_model(model_type: Any, payload: Any) -> Any:
     if not isinstance(payload, dict):
         raise ResponseFormatError(f"{model_type.__name__} 需要 JSON 对象")
-    hints = get_type_hints(model_type)
+    hints = _model_hints(model_type)
     kwargs = {}
     for item in fields(model_type):
         head, *tail = item.name.split("_")

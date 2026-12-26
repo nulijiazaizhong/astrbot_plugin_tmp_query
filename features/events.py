@@ -4,6 +4,7 @@ import re
 from datetime import datetime
 
 from ..core.exceptions import PluginError
+from ..models.event import Event
 from .astrbot_compat import AstrMessageEvent, MessageEventResult
 from .shared import _format_timestamp_to_beijing, command_text
 
@@ -36,6 +37,9 @@ class EventsMixin:
             yield event.plain_result(str(exc))
             return
 
+        yield event.plain_result(self._format_event_detail(detail))
+
+    def _format_event_detail(self, detail: Event) -> str:
         game_label = "欧卡2" if detail.game == "ETS2" else "美卡" if detail.game == "ATS" else detail.game or "未知"
         event_type = self._translate_event_type({"key": detail.event_type.key, "name": detail.event_type.name})
         server_name = (
@@ -70,4 +74,4 @@ class EventsMixin:
         link = detail.external_link or detail.url
         if link:
             message += f"\n活动链接: {link}"
-        yield event.plain_result(message.rstrip())
+        return message.rstrip()

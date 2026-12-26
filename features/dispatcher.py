@@ -38,7 +38,7 @@ class DispatcherMixin:
         (re.compile(r"查封禁(?:\s*\d+)?"), "tmpbans"),
         (re.compile(r"资讯(?:\s+(?:scs|scs software|truckersmp|tmp|全部|all))?"), "tmpnews"),
         (re.compile(r"活动\s*\d+"), "tmpevent_detail"),
-        (re.compile(r"vtc\s*\d+"), "tmpvtc_info"),
+        (re.compile(r"vtc(?:帮助|\s+.*|\d+.*)?"), "tmpvtc_info"),
         (re.compile(r"(?:服务器\s+)?路况(?:\s+\S+){0,2}"), "tmptraffic"),
         (re.compile(r"服务器\s+(?:ets2|ats|欧卡|美卡)"), "tmpserver"),
     )
@@ -82,14 +82,14 @@ class DispatcherMixin:
         handler = self._match_command(msg, event)
         if msg.startswith(("查询", "查")):
             self.log.debug(f"查询命令路由: msg={msg!r} mentioned={self._mentioned_user_id(event)} handler={handler}")
-        show_usage = msg in {"活动", "vtc"}
+        show_usage = msg == "活动"
         if not handler and not show_usage:
             return
 
         # The general event listener and AstrBot's command handler can both receive it.
         event._tmp_bot_command_handled = True
         if show_usage:
-            yield MessageEventResult().message("用法: 活动 [活动ID] 或 vtc [VTC ID]").use_t2i(False)
+            yield MessageEventResult().message("用法: 活动 [活动ID]").use_t2i(False)
         elif handler == "tmpserver":
             async for result in self.tmpserver(event):
                 yield result
@@ -111,7 +111,8 @@ class DispatcherMixin:
 7. 足迹 [服务器简称] [TMP ID]
 8. 查封禁 [TMP ID]
 9. 活动 [活动ID]
-10. VTC [VTC ID]
+10. VTC [车队ID] / VTC 列表 / VTC 帮助
+    VTC 新闻/角色/成员/活动/参加/伙伴/全部 [车队ID]
 11. 插件版本
 12. 资讯 SCS / 资讯 TMP
 13. TMP菜单

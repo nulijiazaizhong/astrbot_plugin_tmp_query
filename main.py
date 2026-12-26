@@ -23,7 +23,7 @@ from .features.violations import ViolationsMixin
 from .features.vtc import VtcMixin
 
 
-@register("tmp-bot", "BGYdook", "欧卡2TMP查询插件", "2.0.11", "https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query")
+@register("tmp-bot", "BGYdook", "欧卡2TMP查询插件", "2.0.12", "https://github.com/nulijiazaizhong/astrbot_plugin_tmp_query")
 class TmpBotPlugin(
     LifecycleMixin,
     AvatarMixin,
@@ -140,10 +140,42 @@ class TmpBotPlugin(
         async for result in self._run_command_once(event, self.tmpevent_detail(event)):
             yield result
 
-    @filter.command("VTC")
-    async def cmd_tmp_vtc_info(self, event: AstrMessageEvent, vtc_id: str | None = None):
-        """按 VTC ID 查询车队资料。"""
+    @filter.command("VTC", alias={"vtc", "VTC帮助", "vtc帮助"})
+    async def cmd_tmp_vtc_info(
+        self, event: AstrMessageEvent, vtc_id: str | None = None, section: str | None = None, item: str | None = None
+    ):
+        """查询车队资料、列表、新闻、角色、成员、活动和伙伴，使用 VTC 帮助 查看用法。"""
         async for result in self._run_command_once(event, self.tmpvtc_info(event)):
+            yield result
+
+    @filter.button_action("tmp-bot:vtc_list")
+    async def cb_tmp_vtc_list(self, event: AstrMessageEvent):
+        async for result in self._vtc_button_query(event, "列表"):
+            yield result
+
+    @filter.button_action("tmp-bot:vtc_recent")
+    async def cb_tmp_vtc_recent(self, event: AstrMessageEvent):
+        async for result in self._vtc_button_query(event, "列表", "最新"):
+            yield result
+
+    @filter.button_action("tmp-bot:vtc_featured")
+    async def cb_tmp_vtc_featured(self, event: AstrMessageEvent):
+        async for result in self._vtc_button_query(event, "列表", "精选"):
+            yield result
+
+    @filter.button_action("tmp-bot:vtc_cover")
+    async def cb_tmp_vtc_cover(self, event: AstrMessageEvent):
+        async for result in self._vtc_button_query(event, "列表", "封面精选"):
+            yield result
+
+    @filter.button_action("tmp-bot:vtc_mine")
+    async def cb_tmp_vtc_mine(self, event: AstrMessageEvent):
+        async for result in self._vtc_button_query(event, "资料"):
+            yield result
+
+    @filter.button_action("tmp-bot:vtc_overview")
+    async def cb_tmp_vtc_overview(self, event: AstrMessageEvent):
+        async for result in self._vtc_button_query(event, "全部"):
             yield result
 
     @filter.command("插件版本")

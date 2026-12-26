@@ -14,7 +14,9 @@ from .tmp import (
     TruckyOnlineStatus,
     Vtc,
     VtcMember,
+    VtcRole,
 )
+from .vtc import VtcCollection, VtcDetails, VtcNews, VtcPartnership
 
 __all__ = [
     "City",
@@ -35,5 +37,10 @@ __all__ = [
     "TmpVersion",
     "TruckyOnlineStatus",
     "Vtc",
+    "VtcCollection",
+    "VtcDetails",
     "VtcMember",
+    "VtcNews",
+    "VtcPartnership",
+    "VtcRole",
 ]
